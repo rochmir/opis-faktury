@@ -1,0 +1,255 @@
+\documentclass[a4paper,10pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[polish]{babel}
+\usepackage{geometry}
+\usepackage{tabularx}
+\usepackage{colortbl}
+\usepackage{xcolor}
+\usepackage{array}
+\usepackage{amssymb}
+\usepackage{transparent} % Dodana paczka do przezroczystości
+
+% ==========================================
+% ===   KONFIGURACJA DANYCH (PLACEHOLDERY) ===
+% ==========================================
+
+% --- DANE DO PÓL OPCJONALNYCH ---
+\newcommand{\DataWplywu}{__DATA_WPLYWU__}
+\newcommand{\KwotaSrodkiJedenPol}{__KWOTA_15__}
+\newcommand{\KwotaDoZaksiegowania}{__KWOTA_DOK__}
+\newcommand{\KwotaZawyzona}{__KWOTA_BANK__}
+\newcommand{\PozycjaKsiazka}{__POZ_BANK__}
+\newcommand{\Jednostka}{__JEDNOSTKA__} 
+
+\newcommand{\InputColor}{black}
+
+% ==========================================
+% ===       KONIEC EDYCJI DANYCH         ===
+% ==========================================
+
+\geometry{top=1cm, bottom=1cm, left=1cm, right=1cm}
+\renewcommand{\familydefault}{\sfdefault}
+\definecolor{lightgray}{RGB}{220,220,220}
+\setlength{\arrayrulewidth}{1pt}
+\renewcommand{\arraystretch}{1.2}
+
+% Komendy pomocnicze
+\newcommand{\CheckedBox}{$\boxtimes$}
+\newcommand{\Var}[1]{\textcolor{\InputColor}{\textbf{#1}}}
+
+\begin{document}
+
+\pagestyle{empty}
+
+\noindent
+\begin{tabularx}{\textwidth}{|X|p{5cm}|}
+\hline
+
+% --- WIERSZ 1: GŁÓWNA ZAWARTOŚĆ ---
+\multicolumn{2}{|p{\dimexpr\textwidth-2\tabcolsep-2\arrayrulewidth}|}{
+    \begin{minipage}[t]{\linewidth}
+    
+        \vspace{5pt}
+        \textbf{Cel zakupu:}
+        \vspace{5pt}
+        
+        \noindent
+        \begin{tabularx}{\linewidth}{@{} c X r @{}}
+            % === TU PYTHON WSTAWI TYLKO ZAZNACZONE WIERSZE ===
+            __TABELA_CELOW__
+            % =================================================
+        \end{tabularx}
+        
+        \vspace{10pt}
+        
+        \centering
+        \textbf{\Var{\Jednostka}}
+        \raggedright
+        
+        \vspace{5pt}
+        __UWAGI__
+        __REFUNDACJA_SEC__
+        
+        % --- MIEJSCE NA PIECZĘĆ JEDNOSTKI (standardowa prostokątna, ok. 6 x 2,5 cm) ---
+        \vspace{5pt}
+        \hfill
+        \begin{tabular}{@{}c@{}}
+            \fcolorbox{gray}{white}{\rule{0pt}{2.5cm}\hspace{6cm}} \\[-1pt]
+            {\tiny\textcolor{gray}{(pieczęć jednostki)}}
+        \end{tabular}
+        
+        \vspace{5pt}
+        
+        \textbf{Opis faktury i podpis osoby dokonującej opisu (CO, w jakim CELU, DLA KOGO zostało zakupione)}
+        \newline
+        {\scriptsize 
+        (np. - Artykuły papiernicze wykorzystano podczas zajęć na zbiórkach drużyny / programowych na obozie \newline
+        \hspace*{10pt} - Artykuły spożywcze zostały spożyte przez uczestników obozu)
+        }
+        \vspace{2pt}
+    
+    \end{minipage}
+} \\
+\hline
+
+% --- WIERSZ 2: ZATWIERDZENIE FORMALNE ---
+\begin{minipage}[t][1.1cm][t]{\linewidth}
+    \vspace{2pt}
+    {\tiny (Oznacza to sprawdzenie poprawności dokumentu, np. danych Okręgu, sposobu płatności oraz prawidłowego naliczenia należności.)}
+    \par\vspace{0.3em}
+    \textbf{Zatwierdzono pod względem formalnym i rachunkowym}
+\end{minipage} 
+& 
+\begin{minipage}[t][1.1cm][b]{\linewidth}
+    \centering
+    \tiny (podpis kwatermistrza [śródrocze]/\textbf{kwatermistrza [HAL/HAZ]})
+    \vspace{2pt}
+\end{minipage}
+\\ \hline
+
+% --- WIERSZ 3: ZATWIERDZENIE MERYTORYCZNE ---
+\begin{minipage}[t][1.1cm][t]{\linewidth}
+    \vspace{2pt}
+    {\tiny (oznacza to potwierdzenie zasadności zakupu i akceptacja wydatkowania środków na dany cel)}
+    \par\vspace{0.3em}
+    \textbf{Zatwierdzono pod względem merytorycznym i zatwierdzam do wypłaty}
+\end{minipage} 
+& 
+\begin{minipage}[t][1.1cm][b]{\linewidth}
+    \centering
+    \tiny (podpis drużynowego [śródrocze]/\textbf{komendanta [HAL/HAZ]})
+    \vspace{2pt}
+\end{minipage}
+\\ \hline
+
+% --- POLA OPCJONALNE: Python zostawia tylko bloki zmienionych pól ---
+%<OPT:NAGLOWEK>
+% --- PASEK TYTUŁOWY OPCJI ---
+\rowcolor{lightgray}
+\multicolumn{2}{|c|}{\textbf{POLA OPCJONALNE}} \\ \hline
+%</OPT:NAGLOWEK>
+
+%<OPT:FORMA_ZWROTU>
+% --- OPCJE ---
+\begin{minipage}[t][1.1cm][t]{\linewidth}
+    \vspace{2pt}
+    {\tiny (*Niepotrzebne skreślić. W przypadku przelewu z konta prywatnego należy dołączyć potwierdzenie przelewu.)}
+    \newline
+    \textbf{Należność opłaciłem: \Var{__FORMA_ZWROTU__}}
+\end{minipage} 
+& 
+\begin{minipage}[t][1.1cm][b]{\linewidth}
+    \centering
+    \tiny (podpis osoby dokonującej zakupu)
+    \vspace{2pt}
+\end{minipage}
+\\ \hline
+%</OPT:FORMA_ZWROTU>
+
+%<OPT:ZWROT_GOTOWKA>
+\begin{minipage}[t][0.9cm][t]{\linewidth}
+    \vspace{2pt}
+    {\tiny (Wykorzystujemy w przypadku, kiedy zwrot za fakturę opłaconą z prywatnych środków został dokonany w gotówce)}
+    \newline
+    \textbf{Zwrot środków w gotówce otrzymałem.}
+\end{minipage} 
+& 
+\begin{minipage}[t][0.9cm][b]{\linewidth}
+    \centering
+    \tiny (podpis osoby dokonującej zakupu)
+    \vspace{2pt}
+\end{minipage}
+\\ \hline
+%</OPT:ZWROT_GOTOWKA>
+
+%<OPT:DATA_WPLYWU>
+\begin{minipage}[t][0.9cm][t]{\linewidth}
+    \vspace{2pt}
+    {\tiny (Stosujemy tylko w książce kasowej kiedy księgowanie odbywa się innego dnia niż wystawienie dokumentu.)}
+    \newline
+    \textbf{Wpłynęło w dniu} \Var{\DataWplywu}
+\end{minipage} 
+& 
+\begin{minipage}[t][0.9cm][b]{\linewidth}
+    \centering
+    \tiny (podpis drużynowego [śródrocze]/\textbf{kwatermistrza [HAL/HAZ]})
+    \vspace{2pt}
+\end{minipage}
+\\ \hline
+%</OPT:DATA_WPLYWU>
+
+%<OPT:KWOTA_15>
+\begin{minipage}[t][0.9cm][t]{\linewidth}
+    \vspace{2pt}
+    {\tiny (Dotyczy tylko rozliczeń śródrocznych.)}
+    \newline
+    \textbf{Fakturę opłacono ze środków 1,5\% w kwocie} \Var{\KwotaSrodkiJedenPol} \textbf{zł.}
+\end{minipage} 
+& 
+\begin{minipage}[t][0.9cm][b]{\linewidth}
+    \centering
+    \tiny (podpis drużynowego [śródrocze]/\textbf{kwatermistrza [HAL/HAZ]})
+    \vspace{2pt}
+\end{minipage}
+\\ \hline
+%</OPT:KWOTA_15>
+
+%<OPT:KWOTA_DOK>
+\begin{minipage}[t][0.9cm][t]{\linewidth}
+    \vspace{2pt}
+    {\tiny (Stosujemy kiedy kwota faktury jest \textbf{wyższa} o 0,01 zł od kwoty przelewu / zapłaty kartą.)}
+    \newline
+    \textbf{Fakturę zaksięgowano w dokumentacji do kwoty} \Var{\KwotaDoZaksiegowania} \textbf{zł.}
+\end{minipage} 
+& 
+\begin{minipage}[t][0.9cm][b]{\linewidth}
+    \centering
+    \tiny (podpis drużynowego [śródrocze]/\textbf{kwatermistrza [HAL/HAZ]})
+    \vspace{2pt}
+\end{minipage}
+\\ \hline
+%</OPT:KWOTA_DOK>
+
+%<OPT:KWOTA_BANK>
+\begin{minipage}[t][0.9cm][t]{\linewidth}
+    \vspace{2pt}
+    {\tiny (Stosujemy kiedy kwota faktury jest \textbf{niższa} o 0,01 zł od kwoty przelewu / zapłaty kartą.)}
+    \newline
+    \textbf{Zawyżona płatność o} \Var{\KwotaZawyzona} \textbf{zł do poz.} \Var{\PozycjaKsiazka} \textbf{z książki bankowej}
+\end{minipage} 
+& 
+\begin{minipage}[t][0.9cm][b]{\linewidth}
+    \centering
+    \tiny (podpis drużynowego [śródrocze]/\textbf{kwatermistrza [HAL/HAZ]})
+    \vspace{2pt}
+\end{minipage}
+\\ \hline
+%</OPT:KWOTA_BANK>
+
+%<OPT:FORMA_KOREKTY>
+\begin{minipage}[t][0.9cm][t]{\linewidth}
+    \vspace{2pt}
+    {\tiny (Stosujemy gdy w dowodzie księgowym podano błędną formę zapłaty (np. zapłaciliśmy kartą, a sprzedawca wpisał „Zapłacono gotówką”))}
+    \newline
+    \textbf{Oświadczam, że niniejsza faktura została opłacona: \Var{__FORMA_KOREKTY__}.}
+\end{minipage} 
+& 
+\begin{minipage}[t][0.9cm][b]{\linewidth}
+    \centering
+    \tiny (podpis pełnoletniej osoby dokonującej płatności)
+    \vspace{2pt}
+\end{minipage}
+\\ \hline
+%</OPT:FORMA_KOREKTY>
+
+
+\end{tabularx}
+
+\vfill % Wypycha tekst poniżej na sam dół strony
+
+\begin{center}
+    \textcolor{gray}{\transparent{0.5} \scriptsize Opisane przy pomocy Generatora Opisu FV V ŚDH "Patria" by Roch Rupar}
+\end{center}
+
+\end{document}

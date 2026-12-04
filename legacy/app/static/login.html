@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Logowanie — Opis Faktury</title>
+  <link rel="icon" href="/icon.png">
+  <link rel="stylesheet" href="/static/style.css?v=7">
+  <script src="/static/theme.js?v=7"></script>
+</head>
+<body>
+  <div class="login-wrap">
+    <div class="card login-card">
+      <img src="/icon.png" alt="">
+      <h1>GENERATOR OPISU FAKTURY</h1>
+
+      <div class="login-tabs" role="tablist">
+        <button type="button" data-view="login" class="active">Logowanie</button>
+        <button type="button" data-view="register">Załóż konto</button>
+        <button type="button" data-view="reset">Nie pamiętam hasła</button>
+      </div>
+
+      <form id="login-form" data-view="login">
+        <label for="email">E-mail</label>
+        <input id="email" name="email" type="email" autocomplete="username" required autofocus>
+        <label for="password">Hasło</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required>
+        <button class="primary" type="submit">Zaloguj</button>
+      </form>
+
+      <form id="register-form" data-view="register" hidden>
+        <p class="muted small">Zgłoszenie trafi do administratora. Po akceptacji dostaniesz od niego hasło.</p>
+        <label for="r-email">E-mail</label>
+        <input id="r-email" type="email" autocomplete="email" required>
+        <label for="r-unit">Twoja jednostka</label>
+        <input id="r-unit" required maxlength="200" placeholder="np. V ŚDH „Patria”">
+        <p class="notice small" id="r-notice"></p>
+        <label class="check"><input type="checkbox" id="r-consent"> Zgadzam się na zbieranie danych faktur i opisów</label>
+        <button class="primary" type="submit">Wyślij zgłoszenie</button>
+      </form>
+
+      <form id="reset-form" data-view="reset" hidden>
+        <p class="muted small">Administrator dostanie prośbę o nowe hasło i przekaże Ci je.</p>
+        <label for="p-email">E-mail</label>
+        <input id="p-email" type="email" autocomplete="username" required>
+        <button class="primary" type="submit">Poproś o nowe hasło</button>
+      </form>
+
+      <div id="captcha" class="captcha"></div>
+      <p class="status" id="login-msg"></p>
+    </div>
+  </div>
+  <script src="/static/login.js?v=7"></script>
+</body>
+</html>

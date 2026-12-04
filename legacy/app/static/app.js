@@ -1,0 +1,627 @@
+"use strict";
+
+const $ = (id) => document.getElementById(id);
+
+const state = {
+  me: null,            // /auth/me: e-mail, rola, jednostka, zgoda
+  meta: null,
+  invoiceFile: null,   // File z PDF faktury
+  invoiceUrl: null,    // blob: do podglądu faktury
+  tab: "invoice",      // aktywna zakładka podglądu
+  resultBlob: null,
+  resultUrl: null,
+  resultName: "",
+  zaksAuto: "",        // ostatnia automatycznie wstawiona suma
+  searchHits: [],
+  searchIndex: -1,
+  busy: false,
+  autoNumber: "",      // numer wpisany automatycznie (można go nadpisać kolejnym rozpoznaniem)
+  aiSuggestionId: "",  // ID ostatniej podpowiedzi AI (trafia do zbioru danych)
+};
+
+// ---------------------------------------------------------------- API
+async function api(path, opts = {}) {
+  const resp = await fetch(path, opts);
+  if (resp.status === 401) {
+    location.href = "/login";
+    throw new Error("Sesja wygasła.");
+  }
+  if (!resp.ok) {
+    const body = await resp.json().catch(() => ({}));
+    const err = new Error(typeof body.detail === "string" ? body.detail : `Błąd ${resp.status}`);
+    err.log = body.log;
+    err.status = resp.status;
+    throw err;
+  }
+  return resp;
+}
+const getJSON = async (path) => (await api(path)).json();
+const sendJSON = async (path, method, data) =>
+  (await api(path, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) })).json();
+
+function setStatus(text, cls = "") {
+  const el = $("status");
+  el.textContent = text;
+  el.className = "status " + cls;
+}
+
+// ---------------------------------------------------------------- kwoty
+function parseAmount(text) {
+  const clean = String(text || "").toLowerCase().replace("zł", "").replace(/\s/g, "")
+    .replace(/(\d)\.(?=\d{3}(?!\d))/g, "$1").replace(",", ".");
+  if (!/^-?\d+(\.\d+)?$/.test(clean)) return null;
+  return parseFloat(clean);
+}
+const fmt = (n) => n.toFixed(2).replace(".", ",");
+
+async function normalizeAmount(input) {
+  const val = input.value.trim();
+  if (!val) return;
+  try {
+    const { value } = await sendJSON("/api/calc", "POST", { expr: val });
+    if (value !== input.value) input.value = value;
+  } catch (e) { /* zostaw wpisaną wartość */ }
+}
+
+function sumSelected() {
+  let total = 0;
+  for (const row of document.querySelectorAll(".cat-row")) {
+    if (!row.chk.checked) continue;
+    const v = parseAmount(row.kwota.value);
+    if (v !== null) total += v;
+  }
+  return total;
+}
+
+function recalcTotal(force = false) {
+  const formatted = fmt(sumSelected());
+  $("total").textContent = `Suma zaznaczonych: ${formatted} zł`;
+  const zaks = $("zaksiegowano");
+  // Aktualizuj automatycznie tylko dopóki użytkownik nie zmienił pola ręcznie.
+  if (force || zaks.value.trim() === "" || zaks.value.trim() === state.zaksAuto) {
+    zaks.value = formatted;
+    state.zaksAuto = formatted;
+  }
+}
+
+// ---------------------------------------------------------------- budowa formularza
+function fillSelect(sel, values, current) {
+  sel.replaceChildren(...values.map((v) => new Option(v, v)));
+  sel.value = values.includes(current) ? current : "nie dotyczy";
+}
+
+function fillDatalist(list, values) {
+  list.replaceChildren(...values.map((v) => { const o = document.createElement("option"); o.value = v; return o; }));
+}
+
+function buildCategories() {
+  const box = $("cats");
+  box.querySelectorAll(".cat-row, .cat-cell, .cat-items").forEach((el) => el.remove());
+  for (const cat of state.meta.categories) {
+    const label = document.createElement("label");
+    label.className = "cat-cell";
+    const chk = document.createElement("input");
+    chk.type = "checkbox";
+    label.append(chk, document.createTextNode(cat.label));
+
+    const listId = `desc-${cat.key}`;
+    const cel = document.createElement("input");
+    cel.className = "cat-cell desc";
+    cel.setAttribute("list", listId);
+    cel.autocomplete = "off";
+    cel.disabled = true;
+    const dl = document.createElement("datalist");
+    dl.id = listId;
+    dl.className = "cat-cell";
+    fillDatalist(dl, cat.descriptions);
+
+    const kwota = document.createElement("input");
+    kwota.className = "cat-cell num";
+    kwota.disabled = true;
+    kwota.inputMode = "decimal";
+
+    // Obiekt wiersza trzymamy na etykiecie (klasa cat-row = jeden na kategorię).
+    label.classList.add("cat-row");
+    Object.assign(label, { key: cat.key, chk, cel, kwota });
+
+    chk.addEventListener("change", () => {
+      cel.disabled = kwota.disabled = !chk.checked;
+      if (chk.checked) cel.focus();
+      label.manual = true;   // użytkownik przejął kontrolę nad wierszem (items.js)
+      renderItems();
+    });
+    kwota.addEventListener("input", () => { label.manual = true; renderItems(); });
+    kwota.addEventListener("blur", async () => { await normalizeAmount(kwota); renderItems(); });
+
+    // Lista pozycji tej kategorii (items.js), pod wierszem siatki.
+    const itemsBox = document.createElement("div");
+    itemsBox.className = "cat-items";
+    itemsBox.hidden = true;
+    label.itemsBox = itemsBox;
+
+    box.append(label, cel, dl, kwota, itemsBox);
+  }
+  const un = document.createElement("div");
+  un.className = "cat-items unassigned";
+  un.id = "items-unassigned";
+  un.hidden = true;
+  box.append(un);
+  const ign = document.createElement("div");   // „Pominięte” — zwinięta sekcja na samym dole
+  ign.className = "cat-items ignored";
+  ign.id = "items-ignored";
+  ign.hidden = true;
+  box.append(ign);
+  renderItems();
+}
+
+function applyDefaults() {
+  const d = state.meta.defaults;
+  // Jednostka z konta użytkownika ma pierwszeństwo przed wspólnymi podpowiedziami.
+  $("unit").value = (state.me && state.me.unit) || state.meta.recent_units[0] || d.unit || "";
+  fillDatalist($("units-list"), state.meta.recent_units);
+  $("refundacja").value = d.refundacja || "Nie dotyczy";
+  fillSelect($("forma_zwrotu"), state.meta.forma_zwrotu, d.forma_zwrotu);
+  fillSelect($("forma_korekty"), state.meta.forma_korekty, d.forma_korekty);
+  $("kwota_15").value = d.kwota_15 || "nie dotyczy";
+  $("zaksiegowano").value = d.zaksiegowano || "0,00";
+  state.zaksAuto = $("zaksiegowano").value;
+  $("zawyzona").value = d["zawyżona"] || "nie dotyczy";
+  $("poz_bank").value = d.poz_bank || "nie dotyczy";
+  $("data_wplywu").value = new Date().toLocaleDateString("sv-SE");  // RRRR-MM-DD, czas lokalny
+  $("uwagi").value = "";
+  togglePaymentForm();
+}
+
+function togglePaymentForm() {
+  const refund = $("refundacja").value.trim().toLowerCase();
+  const sel = $("forma_zwrotu");
+  const active = refund !== "" && refund !== "nie dotyczy";
+  sel.disabled = !active;
+  if (!active) sel.value = "nie dotyczy";
+}
+
+async function loadMeta() {
+  state.meta = await getJSON("/api/meta");
+}
+
+function refreshSuggestions() {
+  fillDatalist($("units-list"), state.meta.recent_units);
+  for (const row of document.querySelectorAll(".cat-row")) {
+    const cat = state.meta.categories.find((c) => c.key === row.key);
+    fillDatalist($(`desc-${row.key}`), cat ? cat.descriptions : []);
+  }
+}
+
+// ---------------------------------------------------------------- monit: dane nabywcy na dokumencie
+// Tylko ostrzeżenie (nic nie blokuje). Znika przy zmianie/usunięciu dokumentu, resecie i wczytaniu z historii.
+const BUYER_FIELDS = { nip: "NIP", postal_code: "kod pocztowy", city: "miasto", street: "ulica i numer", name: "nazwa" };
+let buyerSeq = 0;   // numer ostatniego sprawdzenia; spóźniona odpowiedź dla starego dokumentu jest ignorowana
+
+function hideBuyerCheck() {
+  buyerSeq++;
+  $("buyer-check").replaceChildren();
+}
+
+function showBuyerCheck(res) {
+  buyerSeq++;
+  const box = $("buyer-check");
+  const status = res && res.status;
+  const note = (cls, text) => {
+    const p = document.createElement("div");
+    p.className = cls;
+    p.textContent = text;
+    box.replaceChildren(p);
+  };
+  if (status === "ok") { note("bc-ok", "✓ Dane nabywcy zgodne"); return; }
+  if (status === "unknown") { note("bc-note", "Nie da się sprawdzić danych nabywcy (skan bez tekstu)"); return; }
+  if (status !== "mismatch") { box.replaceChildren(); return; }
+
+  const wrap = document.createElement("div");
+  wrap.className = "bc-warn";
+  const head = document.createElement("div");
+  head.className = "bc-head";
+  const icon = document.createElement("span");
+  icon.className = "bc-icon";
+  icon.setAttribute("aria-hidden", "true");
+  icon.textContent = "⚠";
+  const msg = document.createElement("span");
+  msg.className = "bc-msg";
+  msg.textContent = res.message || "Dokument może nie zawierać danych nabywcy.";
+  const more = document.createElement("button");
+  more.type = "button";
+  more.textContent = "Szczegóły";
+  more.setAttribute("aria-expanded", "false");
+  const close = document.createElement("button");
+  close.type = "button";
+  close.className = "icon";
+  close.textContent = "×";
+  close.setAttribute("aria-label", "Ukryj ostrzeżenie o danych nabywcy");
+  close.title = "Ukryj dla tego dokumentu";
+  head.append(icon, msg, more, close);
+
+  const list = document.createElement("ul");
+  list.hidden = true;
+  const who = res.buyer && res.buyer.name;
+  if (who) {
+    const li = document.createElement("li");
+    li.className = "bc-note";
+    li.textContent = `Nabywca: ${who}`;
+    list.append(li);
+  }
+  for (const c of res.checks || []) {
+    const li = document.createElement("li");
+    li.className = c.ok ? "ok" : "bad";
+    li.textContent = `${BUYER_FIELDS[c.field] || c.field}: ${c.ok ? "znaleziono" : "nie znaleziono"}`;
+    list.append(li);
+  }
+  more.addEventListener("click", () => {
+    list.hidden = !list.hidden;
+    more.setAttribute("aria-expanded", String(!list.hidden));
+  });
+  close.addEventListener("click", hideBuyerCheck);
+  wrap.append(head, list);
+  box.replaceChildren(wrap);
+}
+
+// Po wgraniu PDF faktury; brak wybranego nabywcy → serwer zwraca {"status":"none"} (nic nie pokazujemy).
+async function checkInvoiceBuyer(file) {
+  const seq = ++buyerSeq;
+  try {
+    const form = new FormData();
+    form.append("invoice", file);
+    const res = await (await api("/api/buyer/check", { method: "POST", body: form })).json();
+    if (seq === buyerSeq && state.invoiceFile === file) showBuyerCheck(res);
+  } catch (e) { /* ostrzeżenie pomocnicze — błąd nie przeszkadza w pracy */ }
+}
+
+// ---------------------------------------------------------------- podgląd PDF
+function showPdf(which) {
+  const urls = { invoice: state.invoiceUrl, result: state.resultUrl };
+  const layout = which === "receipt";   // zakładka „Paragon” to układ strony A4 (receipt.js), nie PDF
+  const url = layout ? null : urls[which];
+  state.tab = which;
+  for (const tab of ["invoice", "receipt", "result"]) $(`tab-${tab}`).classList.toggle("active", tab === which);
+  $("pdf-frame").hidden = !url;
+  $("pdf-empty").hidden = layout || !!url;
+  $("receipt-layout").hidden = !layout;
+  if (url) $("pdf-frame").src = url;
+  else $("pdf-frame").removeAttribute("src");
+  if (layout) layoutReceipts();
+}
+
+function setInvoiceFile(file) {
+  if (file && !/\.pdf$/i.test(file.name) && file.type !== "application/pdf") {
+    setStatus("To nie jest plik PDF.", "error");
+    return;
+  }
+  if (state.invoiceUrl) URL.revokeObjectURL(state.invoiceUrl);
+  state.invoiceFile = file || null;
+  hideBuyerCheck();
+  state.invoiceUrl = file ? URL.createObjectURL(file) : null;
+  $("file-label").textContent = file ? file.name : "Brak pliku (możesz też upuścić PDF na podgląd)";
+  showPdf("invoice");
+  if (file) {
+    state.aiSuggestionId = "";
+    setStatus(`Wczytano plik: ${file.name}`);
+    checkInvoiceBuyer(file);
+  }
+}
+
+function setResult(blob, name) {
+  if (state.resultUrl) URL.revokeObjectURL(state.resultUrl);
+  state.resultBlob = blob;
+  state.resultUrl = blob ? URL.createObjectURL(blob) : null;
+  state.resultName = name || "";
+  for (const id of ["tab-result", "btn-download", "btn-print"]) $(id).disabled = !blob;
+  showPdf(blob ? "result" : "invoice");
+}
+
+function filenameFrom(resp) {
+  const cd = resp.headers.get("Content-Disposition") || "";
+  const star = cd.match(/filename\*=UTF-8''([^;]+)/i);
+  if (star) return decodeURIComponent(star[1]);
+  const plain = cd.match(/filename="([^"]+)"/i);
+  return plain ? plain[1] : "opis.pdf";
+}
+
+// ---------------------------------------------------------------- baza faktur
+let searchTimer = null;
+
+function renderSearch() {
+  const ul = $("search-list");
+  ul.replaceChildren(...state.searchHits.map((hit, i) => {
+    const li = document.createElement("li");
+    li.textContent = hit.nr;
+    li.classList.toggle("active", i === state.searchIndex);
+    li.addEventListener("mousedown", (ev) => { ev.preventDefault(); pickSearch(i); });
+    return li;
+  }));
+  ul.hidden = state.searchHits.length === 0;
+}
+
+function pickSearch(i) {
+  const hit = state.searchHits[i];
+  if (!hit) return;
+  $("search").value = hit.nr;
+  state.searchHits = [];
+  renderSearch();
+  openInvoiceLink();
+}
+
+async function runSearch() {
+  const q = $("search").value.trim();
+  if (q.length < 3) { state.searchHits = []; renderSearch(); return; }
+  try {
+    state.searchHits = await getJSON(`/api/invoices?q=${encodeURIComponent(q)}`);
+    state.searchIndex = -1;
+    renderSearch();
+  } catch (e) { setStatus(e.message, "error"); }
+}
+
+async function openInvoiceLink() {
+  const nr = $("search").value.trim();
+  if (!nr) return;
+  let hits = state.searchHits.filter((h) => h.nr === nr);
+  if (!hits.length) hits = (await getJSON(`/api/invoices?q=${encodeURIComponent(nr)}`)).filter((h) => h.nr === nr);
+  if (!hits.length) { setStatus("Nie znaleziono takiego numeru faktury w bazie.", "error"); return; }
+  const link = hits[0].link;
+  if (/^https?:\/\//i.test(link)) window.open(link, "_blank", "noopener");
+  $("invoice-number").value = nr;
+  setStatus(`Otwarto link do faktury ${nr}. Pobierz plik i przeciągnij go na podgląd (albo „Wybierz PDF”).`);
+}
+
+// ---------------------------------------------------------------- generowanie
+function collect() {
+  const categories = [];
+  for (const row of document.querySelectorAll(".cat-row")) {
+    if (row.chk.checked) categories.push({ key: row.key, cel: row.cel.value.trim(), kwota: row.kwota.value.trim() });
+  }
+  return {
+    unit: $("unit").value.trim(),
+    invoice_number: $("invoice-number").value.trim(),
+    categories,
+    uwagi: $("uwagi").value.trim(),
+    refundacja: $("refundacja").value.trim(),
+    forma_zwrotu: $("forma_zwrotu").value,
+    // Dzisiejsza data = pole niezmienione (serwer może mieć inną strefę czasową).
+    data_wplywu: $("data_wplywu").value === new Date().toLocaleDateString("sv-SE") ? null : $("data_wplywu").value || null,
+    forma_korekty: $("forma_korekty").value,
+    kwota_15: $("kwota_15").value.trim(),
+    zaksiegowano: $("zaksiegowano").value.trim(),
+    zawyzona: $("zawyzona").value.trim(),
+    poz_bank: $("poz_bank").value.trim(),
+    ai_suggestion_id: state.aiSuggestionId || "",
+    items: collectItems(),
+    categorization_id: itemsCategorizationId(),
+  };
+}
+
+async function generate() {
+  if (state.busy) return;
+  state.busy = true;
+  $("btn-generate").disabled = true;
+  setStatus("Kompiluję opis (pdflatex)…");
+  try {
+    const amountInputs = [...document.querySelectorAll(".amount")];
+    for (const row of document.querySelectorAll(".cat-row")) if (row.chk.checked) amountInputs.push(row.kwota);
+    await Promise.all([...amountInputs.map(normalizeAmount), normalizeItemAmounts()]);
+    recalcTotal();
+    const form = new FormData();
+    form.append("data", JSON.stringify(collect()));
+    if (state.invoiceFile) form.append("invoice", state.invoiceFile);
+    appendReceipts(form);   // zdjęcia paragonu + narożniki i rozmiary (receipt.js)
+    const resp = await api("/api/generate-with-invoice", { method: "POST", body: form });
+    const name = filenameFrom(resp);
+    setResult(await resp.blob(), name);
+    setStatus(`Wygenerowano: ${name}`, "ok");
+    state.aiSuggestionId = "";
+    resetCategorization();   // nauka zapisana przy generowaniu; kolejne generowanie bez powiązania
+    await loadMeta();
+    refreshSuggestions();
+  } catch (e) {
+    setStatus(e.log ? `${e.message}\n\n${e.log}` : e.message, "error");
+  } finally {
+    state.busy = false;
+    $("btn-generate").disabled = false;
+  }
+}
+
+function download() {
+  if (!state.resultUrl) return;
+  const a = document.createElement("a");
+  a.href = state.resultUrl;
+  a.download = state.resultName || "opis.pdf";
+  document.body.append(a);
+  a.click();
+  a.remove();
+}
+
+// Wypełnij formularz danymi z historii (plik faktury trzeba wybrać ponownie).
+function fillForm(doc) {
+  clearItems();
+  hideBuyerCheck();
+  const byKey = Object.fromEntries((doc.categories || []).map((c) => [c.key, c]));
+  for (const row of document.querySelectorAll(".cat-row")) {
+    const c = byKey[row.key];
+    row.chk.checked = !!c;
+    row.cel.value = c ? c.cel || "" : "";
+    row.kwota.value = c ? c.kwota || "" : "";
+    row.cel.disabled = row.kwota.disabled = !c;
+    row.manual = !!c;   // kwoty z historii nie są nadpisywane przez pozycje
+  }
+  const set = (id, v, fallback = "") => { $(id).value = v ?? fallback; };
+  set("unit", doc.unit);
+  set("invoice-number", doc.invoice_number);
+  set("uwagi", doc.uwagi);
+  set("refundacja", doc.refundacja, "Nie dotyczy");
+  togglePaymentForm();
+  fillSelect($("forma_zwrotu"), state.meta.forma_zwrotu, doc.forma_zwrotu);
+  fillSelect($("forma_korekty"), state.meta.forma_korekty, doc.forma_korekty);
+  set("data_wplywu", doc.data_wplywu, new Date().toLocaleDateString("sv-SE"));
+  set("kwota_15", doc.kwota_15, "nie dotyczy");
+  set("zawyzona", doc.zawyzona, "nie dotyczy");
+  set("poz_bank", doc.poz_bank, "nie dotyczy");
+  recalcTotal();
+  set("zaksiegowano", doc.zaksiegowano || $("zaksiegowano").value);
+  state.aiSuggestionId = "";
+  setStatus(`Wczytano opis ${doc.invoice_number || "(bez numeru)"} z historii. Wybierz ponownie PDF faktury, jeśli ma być dołączony.`);
+}
+
+function clearWorkspace() {
+  hideBuyerCheck();
+  clearItems();
+  clearReceipts();
+  setInvoiceFile(null);
+  setResult(null);
+  $("search").value = "";
+  $("invoice-number").value = "";
+  for (const row of document.querySelectorAll(".cat-row")) {
+    row.chk.checked = false;
+    row.cel.value = row.kwota.value = "";
+    row.cel.disabled = row.kwota.disabled = true;
+  }
+  state.aiSuggestionId = "";
+  applyDefaults();
+  recalcTotal();
+  setStatus("Wyczyszczono formularz.");
+}
+
+// ---------------------------------------------------------------- ustawienia
+async function openSettings() {
+  const s = await getJSON("/api/settings");
+  $("s-unit").value = s.unit || "";
+  $("s-arkusz").value = s.arkusz || "";
+  $("s-refundacja").value = s.refundacja || "";
+  await fillBuyerSelect();
+  let theme = "";
+  try { theme = localStorage.getItem("theme") || ""; } catch (e) { /* ignoruj */ }
+  $("s-theme").value = theme;
+  $("csv-status").textContent = `Ostatnia aktualizacja CSV: ${s.last_update}`;
+  $("settings").showModal();
+}
+
+// Lista nabywców do selecta w ustawieniach; błąd = select zostaje wyłączony (i nie nadpisze wyboru).
+let buyerSelected = "";
+async function fillBuyerSelect() {
+  const sel = $("s-buyer");
+  sel.disabled = true;
+  try {
+    const r = await getJSON("/api/buyers");
+    sel.replaceChildren(new Option("— brak (nie sprawdzaj) —", ""),
+      ...(r.items || []).map((b) => new Option(`${b.name} (NIP ${b.nip})`, b.id)));
+    buyerSelected = r.selected || "";
+    sel.value = buyerSelected;
+    sel.disabled = false;
+  } catch (e) { $("csv-status").textContent = "Nie udało się pobrać listy nabywców."; }
+}
+
+async function saveSettings(ev) {
+  ev.preventDefault();
+  try {
+    const body = {
+      unit: $("s-unit").value,
+      arkusz: $("s-arkusz").value, refundacja: $("s-refundacja").value,
+    };
+    const buyerChanged = !$("s-buyer").disabled && $("s-buyer").value !== buyerSelected;
+    if (buyerChanged) body.buyer_id = $("s-buyer").value;
+    await sendJSON("/api/settings", "PUT", body);
+    if (buyerChanged) {
+      buyerSelected = $("s-buyer").value;
+      hideBuyerCheck();
+      if (state.invoiceFile) checkInvoiceBuyer(state.invoiceFile);
+    }
+    const theme = $("s-theme").value;
+    try { theme ? localStorage.setItem("theme", theme) : localStorage.removeItem("theme"); } catch (e) { /* ignoruj */ }
+    if (theme) document.documentElement.dataset.theme = theme;
+    else delete document.documentElement.dataset.theme;
+    $("settings").close();
+    await loadMeta();
+    setStatus("Zapisano ustawienia.");
+  } catch (e) {
+    $("csv-status").textContent = e.message;
+  }
+}
+
+async function csvAction(promise) {
+  $("csv-status").textContent = "Aktualizuję bazę…";
+  try {
+    const r = await promise;
+    $("csv-status").textContent = `Zaimportowano ${r.count} faktur. Ostatnia aktualizacja CSV: ${r.last_update}`;
+  } catch (e) {
+    $("csv-status").textContent = e.message;
+  }
+}
+
+// ---------------------------------------------------------------- zdarzenia
+function bind() {
+  $("btn-pick").addEventListener("click", () => $("file-input").click());
+  $("file-input").addEventListener("change", (ev) => { setInvoiceFile(ev.target.files[0]); ev.target.value = ""; });
+  $("btn-clear").addEventListener("click", clearWorkspace);
+
+  const drop = $("drop-zone");
+  drop.addEventListener("dragover", (ev) => { ev.preventDefault(); });
+  drop.addEventListener("drop", (ev) => {
+    ev.preventDefault();
+    // Zdjęcia → paragon, PDF → faktura (jak dotąd).
+    const files = [...ev.dataTransfer.files];
+    const images = files.filter(isImageFile);
+    const pdf = files.find((f) => !isImageFile(f));
+    if (pdf) setInvoiceFile(pdf);
+    if (images.length) addReceiptFiles(images);
+  });
+
+  $("search").addEventListener("input", () => { clearTimeout(searchTimer); searchTimer = setTimeout(runSearch, 200); });
+  $("search").addEventListener("keydown", (ev) => {
+    const n = state.searchHits.length;
+    if (ev.key === "ArrowDown" && n) { state.searchIndex = (state.searchIndex + 1) % n; renderSearch(); ev.preventDefault(); }
+    else if (ev.key === "ArrowUp" && n) { state.searchIndex = (state.searchIndex - 1 + n) % n; renderSearch(); ev.preventDefault(); }
+    else if (ev.key === "Enter") {
+      ev.preventDefault();
+      if (state.searchIndex >= 0) pickSearch(state.searchIndex); else openInvoiceLink();
+    } else if (ev.key === "Escape") { state.searchHits = []; renderSearch(); }
+  });
+  $("search").addEventListener("blur", () => { state.searchHits = []; renderSearch(); });
+  $("btn-open-link").addEventListener("click", openInvoiceLink);
+
+  $("refundacja").addEventListener("input", togglePaymentForm);
+  for (const el of document.querySelectorAll(".amount")) el.addEventListener("blur", () => normalizeAmount(el));
+  $("btn-sum").addEventListener("click", () => { recalcTotal(true); setStatus(`Przeliczono sumę: ${state.zaksAuto} zł`); });
+
+  $("btn-generate").addEventListener("click", generate);
+  $("tab-invoice").addEventListener("click", () => showPdf("invoice"));
+  $("tab-result").addEventListener("click", () => showPdf("result"));
+  $("btn-download").addEventListener("click", download);
+  $("btn-print").addEventListener("click", () => state.resultUrl && window.open(state.resultUrl, "_blank"));
+
+  $("btn-settings").addEventListener("click", () => openSettings().catch((e) => setStatus(e.message, "error")));
+  $("settings-form").addEventListener("submit", saveSettings);
+  $("btn-settings-cancel").addEventListener("click", () => $("settings").close());
+  $("btn-sync").addEventListener("click", () => csvAction(sendJSON("/api/invoices/sync", "POST", {})));
+  $("btn-open-sheet").addEventListener("click", () => {
+    const url = $("s-arkusz").value.trim();
+    if (/^https:\/\//i.test(url)) window.open(url, "_blank", "noopener");
+  });
+
+  $("btn-logout").addEventListener("click", async () => {
+    await fetch("/auth/logout", { method: "POST" });
+    location.href = "/login";
+  });
+}
+
+async function init() {
+  bind();
+  try {
+    const me = await getJSON("/auth/me");
+    state.me = me;
+    $("user-email").textContent = me.email;
+    initAccount(me);
+    await loadMeta();
+    buildCategories();
+    applyDefaults();
+    recalcTotal();
+  } catch (e) {
+    setStatus(e.message, "error");
+  }
+}
+
+init();

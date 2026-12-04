@@ -1,0 +1,9 @@
+# Test lokalny bez domeny i HTTPS:
+#   docker compose -f docker-compose.yml -f docker-compose.local.yml up --build app
+# i wejdź na http://localhost:8000
+services:
+  app:
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      COOKIE_SECURE: "0"

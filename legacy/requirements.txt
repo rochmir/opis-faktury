@@ -1,0 +1,16 @@
+fastapi>=0.115,<1
+uvicorn[standard]>=0.30,<1
+python-multipart>=0.0.9
+itsdangerous>=2.1
+argon2-cffi>=23.1
+pypdf>=4.0
+# PDF-y szyfrowane AES (częste u programów księgowych) — bez tego pypdf ich nie odczyta
+cryptography>=42
+# zdjęcia paragonu (app/receipt.py); opencv „headless” = bez GUI, nie wymaga bibliotek X11/GL
+opencv-python-headless>=4.8,<6
+numpy>=1.26,<3
+Pillow>=10.1,<13
+# OCR paragonów (app/ocr.py) — wrapper na binarkę tesseract z obrazu Dockera
+pytesseract>=0.3.10,<1
+# pamięć kategorii (app/catmemory.py): dopasowanie przybliżone nazw pozycji
+rapidfuzz>=3.6,<4

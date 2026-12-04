@@ -1,0 +1,9 @@
+.env
+data/
+target/
+node_modules/
+graphify-out/
+__pycache__/
+*.pdf
+web/pkg/
+web/vendor/

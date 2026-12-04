@@ -1,0 +1,34 @@
+# Generator Opisu Faktury — wdrożenie na rupary-infra.
+# Dostęp:
+#  - internet: tunel Cloudflare (cloudflared, network_mode: host) -> http://localhost:8000
+#  - LAN:      http://10.1.10.21:8000 albo przez nginx-proxy-manager -> 10.1.10.21:8000
+# Caddy z repo nie jest używany — porty 80/443 należą do NPM.
+services:
+  app:
+    build: .
+    image: opis-faktury-web
+    container_name: opis-faktury
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      TZ: Europe/Warsaw
+    ports:
+      - "8000:8000"
+    # Jak CMD w Dockerfile, ale X-Forwarded-* zaufane tylko od proxy na tym hoście:
+    # sieci dockera (NPM) i adres hosta 10.1.10.21 / loopback (cloudflared w
+    # network_mode: host łączy się z tego adresu). Klienci z LAN-u mają własne IP,
+    # więc nie podrobią swojego adresu. Nie ufamy "*", bo port jest wystawiony.
+    # Od tego zależy limit prób logowania i zwolnienie LAN-u z captchy.
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000",
+              "--proxy-headers", "--forwarded-allow-ips", "172.16.0.0/12,10.1.10.21,127.0.0.1,::1",
+              "--workers", "1"]
+    volumes:
+      - ./data:/data
+    # Wgrane PDF-y (bufor uploadu) i pliki robocze LaTeX-a tylko w RAM — nigdy na dysku.
+    tmpfs:
+      - /tmp:size=256m,mode=1777
+    logging:                    # jak x-common w /srv/infra/docker-compose.yaml
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
