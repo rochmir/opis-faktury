@@ -1,0 +1,34 @@
+{
+  "schema": 1,
+  "created": "2026-12-04T12:38:01",
+  "input": {
+    "source": "none",
+    "text": ""
+  },
+  "labels": {
+    "unit": "Dla Harcerzy z V ŚDH",
+    "invoice_number": "FV/1/2026",
+    "categories": [
+      {
+        "key": "MAT",
+        "cel": "Zbiórka",
+        "kwota": "10,50"
+      },
+      {
+        "key": "ZYW",
+        "cel": "Obóz *",
+        "kwota": "4.5"
+      }
+    ],
+    "uwagi": "",
+    "refundacja": "Nie dotyczy",
+    "forma_zwrotu": "nie dotyczy",
+    "data_wplywu": null,
+    "forma_korekty": "nie dotyczy",
+    "kwota_15": "nie dotyczy",
+    "zaksiegowano": "",
+    "zawyzona": "nie dotyczy",
+    "poz_bank": "nie dotyczy"
+  },
+  "ai": {}
+}

@@ -1,0 +1,12 @@
+{
+  "buyers": [
+    {
+      "id": "0bf67538",
+      "name": "Związek Testowy",
+      "city": "Łódź",
+      "postal_code": "00-001",
+      "street": "ul. Przykładowa 1/2",
+      "nip": "1234563218"
+    }
+  ]
+}

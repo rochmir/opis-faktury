@@ -1,0 +1,36 @@
+{
+  "users": [
+    {
+      "email": "szef@example.com",
+      "password_hash": "$argon2id$v=19$m=65536,t=3,p=4$8G+mV5ATEVf8JNVBHVxnDA$Gsp75eYh9P1Togg1FREvG30RHVtbXe7hLRE8TIptkTc",
+      "role": "admin",
+      "status": "active",
+      "unit": "",
+      "collect": false,
+      "consent_at": "2026-12-04 12:38",
+      "reset_requested": null,
+      "created": "2026-12-04 12:38"
+    },
+    {
+      "email": "druh@example.com",
+      "password_hash": "$argon2id$v=19$m=65536,t=3,p=4$JfGpd4qKdcewEsUaugEavg$TZBIkBk8T34asRUnnsYO964gnjjFBJc7uitHYjGLQcc",
+      "role": "user",
+      "status": "active",
+      "unit": "V ŚDH Patria",
+      "collect": true,
+      "consent_at": "2026-12-04 12:38",
+      "reset_requested": null,
+      "created": "2026-12-04 12:38",
+      "tokens": [
+        {
+          "id": "25d545361258c8e5",
+          "hash": "e3f5df4e4d76793bcbd3a9cb8993185505226dc34cba6c01bc3b8b51425b09c4",
+          "name": "Telefon",
+          "created": 1796384281,
+          "last_used": 1796384281,
+          "expires": 1804160281
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+target
+legacy
+web/vendor
+web/pkg
+.git
+**/.env
+data

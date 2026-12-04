@@ -1,0 +1,2088 @@
+{
+ "cookie": "eyJlbWFpbCI6ICJkcnVoQGV4YW1wbGUuY29tIiwgImV4cCI6IDQ5NDk5ODQyODF9.axKmGQ.PT1HbQl0spD8LcDckrINEzfZXnQ",
+ "buyer_id": "0bf67538",
+ "normalize": [
+  [
+   "Chleb Żytni A",
+   "chleb zytni"
+  ],
+  [
+   "MLEKO 2% 1L C",
+   "mleko 2 1l"
+  ],
+  [
+   "Łódź, świeża!",
+   "lodz swieza"
+  ],
+  [
+   "  Woda   1,5L  ",
+   "woda 1 5l"
+  ],
+  [
+   "A",
+   "a"
+  ],
+  [
+   "",
+   ""
+  ],
+  [
+   "Śledź w oleju",
+   "sledz w oleju"
+  ],
+  [
+   "Ser a gouda",
+   "ser a gouda"
+  ],
+  [
+   "Kawa 3,49 B",
+   "kawa 3 49"
+  ],
+  [
+   "chleb zytni krojony",
+   "chleb zytni krojony"
+  ],
+  [
+   "chleb zytni krojonx",
+   "chleb zytni krojonx"
+  ],
+  [
+   "krojony chleb zytni",
+   "krojony chleb zytni"
+  ],
+  [
+   "mleko 3 2 1l",
+   "mleko 3 2 1l"
+  ],
+  [
+   "mleko 2 1l",
+   "mleko 2 1l"
+  ],
+  [
+   "zeszyt kratka a5 60 kartek",
+   "zeszyt kratka a5 60 kartek"
+  ],
+  [
+   "zeszyt kratka a5 80 kartek",
+   "zeszyt kratka a5 80 kartek"
+  ],
+  [
+   "ﬁltr ½ l ²",
+   "filtr 1 2 l 2"
+  ]
+ ],
+ "token_sort": [
+  [
+   "Chleb Żytni A",
+   "Chleb Żytni A",
+   100.0
+  ],
+  [
+   "Chleb Żytni A",
+   "MLEKO 2% 1L C",
+   19.047619047619047
+  ],
+  [
+   "Chleb Żytni A",
+   "Łódź, świeża!",
+   27.27272727272727
+  ],
+  [
+   "Chleb Żytni A",
+   "  Woda   1,5L  ",
+   19.999999999999996
+  ],
+  [
+   "Chleb Żytni A",
+   "A",
+   0.0
+  ],
+  [
+   "Chleb Żytni A",
+   "",
+   0.0
+  ],
+  [
+   "Chleb Żytni A",
+   "Śledź w oleju",
+   33.333333333333336
+  ],
+  [
+   "Chleb Żytni A",
+   "Ser a gouda",
+   9.090909090909093
+  ],
+  [
+   "Chleb Żytni A",
+   "Kawa 3,49 B",
+   9.999999999999998
+  ],
+  [
+   "Chleb Żytni A",
+   "chleb zytni krojony",
+   73.33333333333334
+  ],
+  [
+   "Chleb Żytni A",
+   "chleb zytni krojonx",
+   73.33333333333334
+  ],
+  [
+   "Chleb Żytni A",
+   "krojony chleb zytni",
+   73.33333333333334
+  ],
+  [
+   "Chleb Żytni A",
+   "mleko 3 2 1l",
+   17.391304347826086
+  ],
+  [
+   "Chleb Żytni A",
+   "mleko 2 1l",
+   19.047619047619047
+  ],
+  [
+   "Chleb Żytni A",
+   "zeszyt kratka a5 60 kartek",
+   27.027027027027028
+  ],
+  [
+   "Chleb Żytni A",
+   "zeszyt kratka a5 80 kartek",
+   27.027027027027028
+  ],
+  [
+   "Chleb Żytni A",
+   "ﬁltr ½ l ²",
+   16.666666666666664
+  ],
+  [
+   "MLEKO 2% 1L C",
+   "Chleb Żytni A",
+   19.047619047619047
+  ],
+  [
+   "MLEKO 2% 1L C",
+   "MLEKO 2% 1L C",
+   100.0
+  ],
+  [
+   "MLEKO 2% 1L C",
+   "Łódź, świeża!",
+   28.57142857142857
+  ],
+  [
+   "MLEKO 2% 1L C",
+   "  Woda   1,5L  ",
+   42.10526315789473
+  ],
+  [
+   "MLEKO 2% 1L C",
+   "A",
+   0.0
+  ],
+  [
+   "MLEKO 2% 1L C",
+   "",
+   0.0
+  ],
+  [
+   "MLEKO 2% 1L C",
+   "Śledź w oleju",
+   34.78260869565217
+  ],
+  [
+   "MLEKO 2% 1L C",
+   "Ser a gouda",
+   28.57142857142857
+  ],
+  [
+   "MLEKO 2% 1L C",
+   "Kawa 3,49 B",
+   31.57894736842105
+  ],
+  [
+   "MLEKO 2% 1L C",
+   "chleb zytni krojony",
+   27.586206896551722
+  ],
+  [
+   "MLEKO 2% 1L C",
+   "chleb zytni krojonx",
+   27.586206896551722
+  ],
+  [
+   "MLEKO 2% 1L C",
+   "krojony chleb zytni",
+   27.586206896551722
+  ],
+  [
+   "MLEKO 2% 1L C",
+   "mleko 3 2 1l",
+   90.9090909090909
+  ],
+  [
+   "MLEKO 2% 1L C",
+   "mleko 2 1l",
+   100.0
+  ],
+  [
+   "MLEKO 2% 1L C",
+   "zeszyt kratka a5 60 kartek",
+   22.22222222222222
+  ],
+  [
+   "MLEKO 2% 1L C",
+   "zeszyt kratka a5 80 kartek",
+   22.22222222222222
+  ],
+  [
+   "MLEKO 2% 1L C",
+   "ﬁltr ½ l ²",
+   43.47826086956522
+  ],
+  [
+   "Łódź, świeża!",
+   "Chleb Żytni A",
+   27.27272727272727
+  ],
+  [
+   "Łódź, świeża!",
+   "MLEKO 2% 1L C",
+   28.57142857142857
+  ],
+  [
+   "Łódź, świeża!",
+   "Łódź, świeża!",
+   100.0
+  ],
+  [
+   "Łódź, świeża!",
+   "  Woda   1,5L  ",
+   40.0
+  ],
+  [
+   "Łódź, świeża!",
+   "A",
+   16.666666666666664
+  ],
+  [
+   "Łódź, świeża!",
+   "",
+   0.0
+  ],
+  [
+   "Łódź, świeża!",
+   "Śledź w oleju",
+   41.666666666666664
+  ],
+  [
+   "Łódź, świeża!",
+   "Ser a gouda",
+   45.45454545454546
+  ],
+  [
+   "Łódź, świeża!",
+   "Kawa 3,49 B",
+   30.000000000000004
+  ],
+  [
+   "Łódź, świeża!",
+   "chleb zytni krojony",
+   26.66666666666667
+  ],
+  [
+   "Łódź, świeża!",
+   "chleb zytni krojonx",
+   26.66666666666667
+  ],
+  [
+   "Łódź, świeża!",
+   "krojony chleb zytni",
+   26.66666666666667
+  ],
+  [
+   "Łódź, świeża!",
+   "mleko 3 2 1l",
+   26.086956521739136
+  ],
+  [
+   "Łódź, świeża!",
+   "mleko 2 1l",
+   28.57142857142857
+  ],
+  [
+   "Łódź, świeża!",
+   "zeszyt kratka a5 60 kartek",
+   16.216216216216218
+  ],
+  [
+   "Łódź, świeża!",
+   "zeszyt kratka a5 80 kartek",
+   16.216216216216218
+  ],
+  [
+   "Łódź, świeża!",
+   "ﬁltr ½ l ²",
+   16.666666666666664
+  ],
+  [
+   "  Woda   1,5L  ",
+   "Chleb Żytni A",
+   19.999999999999996
+  ],
+  [
+   "  Woda   1,5L  ",
+   "MLEKO 2% 1L C",
+   42.10526315789473
+  ],
+  [
+   "  Woda   1,5L  ",
+   "Łódź, świeża!",
+   40.0
+  ],
+  [
+   "  Woda   1,5L  ",
+   "  Woda   1,5L  ",
+   100.0
+  ],
+  [
+   "  Woda   1,5L  ",
+   "A",
+   19.999999999999996
+  ],
+  [
+   "  Woda   1,5L  ",
+   "",
+   0.0
+  ],
+  [
+   "  Woda   1,5L  ",
+   "Śledź w oleju",
+   36.36363636363637
+  ],
+  [
+   "  Woda   1,5L  ",
+   "Ser a gouda",
+   40.0
+  ],
+  [
+   "  Woda   1,5L  ",
+   "Kawa 3,49 B",
+   44.44444444444444
+  ],
+  [
+   "  Woda   1,5L  ",
+   "chleb zytni krojony",
+   21.42857142857143
+  ],
+  [
+   "  Woda   1,5L  ",
+   "chleb zytni krojonx",
+   21.42857142857143
+  ],
+  [
+   "  Woda   1,5L  ",
+   "krojony chleb zytni",
+   21.42857142857143
+  ],
+  [
+   "  Woda   1,5L  ",
+   "mleko 3 2 1l",
+   38.095238095238095
+  ],
+  [
+   "  Woda   1,5L  ",
+   "mleko 2 1l",
+   42.10526315789473
+  ],
+  [
+   "  Woda   1,5L  ",
+   "zeszyt kratka a5 60 kartek",
+   22.857142857142854
+  ],
+  [
+   "  Woda   1,5L  ",
+   "zeszyt kratka a5 80 kartek",
+   22.857142857142854
+  ],
+  [
+   "  Woda   1,5L  ",
+   "ﬁltr ½ l ²",
+   36.36363636363637
+  ],
+  [
+   "A",
+   "Chleb Żytni A",
+   0.0
+  ],
+  [
+   "A",
+   "MLEKO 2% 1L C",
+   0.0
+  ],
+  [
+   "A",
+   "Łódź, świeża!",
+   16.666666666666664
+  ],
+  [
+   "A",
+   "  Woda   1,5L  ",
+   19.999999999999996
+  ],
+  [
+   "A",
+   "A",
+   100.0
+  ],
+  [
+   "A",
+   "",
+   0.0
+  ],
+  [
+   "A",
+   "Śledź w oleju",
+   0.0
+  ],
+  [
+   "A",
+   "Ser a gouda",
+   16.666666666666664
+  ],
+  [
+   "A",
+   "Kawa 3,49 B",
+   19.999999999999996
+  ],
+  [
+   "A",
+   "chleb zytni krojony",
+   0.0
+  ],
+  [
+   "A",
+   "chleb zytni krojonx",
+   0.0
+  ],
+  [
+   "A",
+   "krojony chleb zytni",
+   0.0
+  ],
+  [
+   "A",
+   "mleko 3 2 1l",
+   0.0
+  ],
+  [
+   "A",
+   "mleko 2 1l",
+   0.0
+  ],
+  [
+   "A",
+   "zeszyt kratka a5 60 kartek",
+   7.4074074074074066
+  ],
+  [
+   "A",
+   "zeszyt kratka a5 80 kartek",
+   7.4074074074074066
+  ],
+  [
+   "A",
+   "ﬁltr ½ l ²",
+   0.0
+  ],
+  [
+   "",
+   "Chleb Żytni A",
+   0.0
+  ],
+  [
+   "",
+   "MLEKO 2% 1L C",
+   0.0
+  ],
+  [
+   "",
+   "Łódź, świeża!",
+   0.0
+  ],
+  [
+   "",
+   "  Woda   1,5L  ",
+   0.0
+  ],
+  [
+   "",
+   "A",
+   0.0
+  ],
+  [
+   "",
+   "",
+   100.0
+  ],
+  [
+   "",
+   "Śledź w oleju",
+   0.0
+  ],
+  [
+   "",
+   "Ser a gouda",
+   0.0
+  ],
+  [
+   "",
+   "Kawa 3,49 B",
+   0.0
+  ],
+  [
+   "",
+   "chleb zytni krojony",
+   0.0
+  ],
+  [
+   "",
+   "chleb zytni krojonx",
+   0.0
+  ],
+  [
+   "",
+   "krojony chleb zytni",
+   0.0
+  ],
+  [
+   "",
+   "mleko 3 2 1l",
+   0.0
+  ],
+  [
+   "",
+   "mleko 2 1l",
+   0.0
+  ],
+  [
+   "",
+   "zeszyt kratka a5 60 kartek",
+   0.0
+  ],
+  [
+   "",
+   "zeszyt kratka a5 80 kartek",
+   0.0
+  ],
+  [
+   "",
+   "ﬁltr ½ l ²",
+   0.0
+  ],
+  [
+   "Śledź w oleju",
+   "Chleb Żytni A",
+   33.333333333333336
+  ],
+  [
+   "Śledź w oleju",
+   "MLEKO 2% 1L C",
+   34.78260869565217
+  ],
+  [
+   "Śledź w oleju",
+   "Łódź, świeża!",
+   41.666666666666664
+  ],
+  [
+   "Śledź w oleju",
+   "  Woda   1,5L  ",
+   36.36363636363637
+  ],
+  [
+   "Śledź w oleju",
+   "A",
+   0.0
+  ],
+  [
+   "Śledź w oleju",
+   "",
+   0.0
+  ],
+  [
+   "Śledź w oleju",
+   "Śledź w oleju",
+   100.0
+  ],
+  [
+   "Śledź w oleju",
+   "Ser a gouda",
+   41.666666666666664
+  ],
+  [
+   "Śledź w oleju",
+   "Kawa 3,49 B",
+   27.27272727272727
+  ],
+  [
+   "Śledź w oleju",
+   "chleb zytni krojony",
+   31.25
+  ],
+  [
+   "Śledź w oleju",
+   "chleb zytni krojonx",
+   31.25
+  ],
+  [
+   "Śledź w oleju",
+   "krojony chleb zytni",
+   31.25
+  ],
+  [
+   "Śledź w oleju",
+   "mleko 3 2 1l",
+   31.999999999999996
+  ],
+  [
+   "Śledź w oleju",
+   "mleko 2 1l",
+   34.78260869565217
+  ],
+  [
+   "Śledź w oleju",
+   "zeszyt kratka a5 60 kartek",
+   20.512820512820518
+  ],
+  [
+   "Śledź w oleju",
+   "zeszyt kratka a5 80 kartek",
+   20.512820512820518
+  ],
+  [
+   "Śledź w oleju",
+   "ﬁltr ½ l ²",
+   23.076923076923073
+  ],
+  [
+   "Ser a gouda",
+   "Chleb Żytni A",
+   9.090909090909093
+  ],
+  [
+   "Ser a gouda",
+   "MLEKO 2% 1L C",
+   28.57142857142857
+  ],
+  [
+   "Ser a gouda",
+   "Łódź, świeża!",
+   45.45454545454546
+  ],
+  [
+   "Ser a gouda",
+   "  Woda   1,5L  ",
+   40.0
+  ],
+  [
+   "Ser a gouda",
+   "A",
+   16.666666666666664
+  ],
+  [
+   "Ser a gouda",
+   "",
+   0.0
+  ],
+  [
+   "Ser a gouda",
+   "Śledź w oleju",
+   41.666666666666664
+  ],
+  [
+   "Ser a gouda",
+   "Ser a gouda",
+   100.0
+  ],
+  [
+   "Ser a gouda",
+   "Kawa 3,49 B",
+   19.999999999999996
+  ],
+  [
+   "Ser a gouda",
+   "chleb zytni krojony",
+   19.999999999999996
+  ],
+  [
+   "Ser a gouda",
+   "chleb zytni krojonx",
+   19.999999999999996
+  ],
+  [
+   "Ser a gouda",
+   "krojony chleb zytni",
+   19.999999999999996
+  ],
+  [
+   "Ser a gouda",
+   "mleko 3 2 1l",
+   26.086956521739136
+  ],
+  [
+   "Ser a gouda",
+   "mleko 2 1l",
+   28.57142857142857
+  ],
+  [
+   "Ser a gouda",
+   "zeszyt kratka a5 60 kartek",
+   27.027027027027028
+  ],
+  [
+   "Ser a gouda",
+   "zeszyt kratka a5 80 kartek",
+   27.027027027027028
+  ],
+  [
+   "Ser a gouda",
+   "ﬁltr ½ l ²",
+   25.0
+  ],
+  [
+   "Kawa 3,49 B",
+   "Chleb Żytni A",
+   9.999999999999998
+  ],
+  [
+   "Kawa 3,49 B",
+   "MLEKO 2% 1L C",
+   31.57894736842105
+  ],
+  [
+   "Kawa 3,49 B",
+   "Łódź, świeża!",
+   30.000000000000004
+  ],
+  [
+   "Kawa 3,49 B",
+   "  Woda   1,5L  ",
+   44.44444444444444
+  ],
+  [
+   "Kawa 3,49 B",
+   "A",
+   19.999999999999996
+  ],
+  [
+   "Kawa 3,49 B",
+   "",
+   0.0
+  ],
+  [
+   "Kawa 3,49 B",
+   "Śledź w oleju",
+   27.27272727272727
+  ],
+  [
+   "Kawa 3,49 B",
+   "Ser a gouda",
+   19.999999999999996
+  ],
+  [
+   "Kawa 3,49 B",
+   "Kawa 3,49 B",
+   100.0
+  ],
+  [
+   "Kawa 3,49 B",
+   "chleb zytni krojony",
+   14.28571428571429
+  ],
+  [
+   "Kawa 3,49 B",
+   "chleb zytni krojonx",
+   14.28571428571429
+  ],
+  [
+   "Kawa 3,49 B",
+   "krojony chleb zytni",
+   14.28571428571429
+  ],
+  [
+   "Kawa 3,49 B",
+   "mleko 3 2 1l",
+   28.57142857142857
+  ],
+  [
+   "Kawa 3,49 B",
+   "mleko 2 1l",
+   31.57894736842105
+  ],
+  [
+   "Kawa 3,49 B",
+   "zeszyt kratka a5 60 kartek",
+   28.57142857142857
+  ],
+  [
+   "Kawa 3,49 B",
+   "zeszyt kratka a5 80 kartek",
+   28.57142857142857
+  ],
+  [
+   "Kawa 3,49 B",
+   "ﬁltr ½ l ²",
+   18.181818181818176
+  ],
+  [
+   "chleb zytni krojony",
+   "Chleb Żytni A",
+   73.33333333333334
+  ],
+  [
+   "chleb zytni krojony",
+   "MLEKO 2% 1L C",
+   27.586206896551722
+  ],
+  [
+   "chleb zytni krojony",
+   "Łódź, świeża!",
+   26.66666666666667
+  ],
+  [
+   "chleb zytni krojony",
+   "  Woda   1,5L  ",
+   21.42857142857143
+  ],
+  [
+   "chleb zytni krojony",
+   "A",
+   0.0
+  ],
+  [
+   "chleb zytni krojony",
+   "",
+   0.0
+  ],
+  [
+   "chleb zytni krojony",
+   "Śledź w oleju",
+   31.25
+  ],
+  [
+   "chleb zytni krojony",
+   "Ser a gouda",
+   19.999999999999996
+  ],
+  [
+   "chleb zytni krojony",
+   "Kawa 3,49 B",
+   14.28571428571429
+  ],
+  [
+   "chleb zytni krojony",
+   "chleb zytni krojony",
+   100.0
+  ],
+  [
+   "chleb zytni krojony",
+   "chleb zytni krojonx",
+   94.73684210526316
+  ],
+  [
+   "chleb zytni krojony",
+   "krojony chleb zytni",
+   100.0
+  ],
+  [
+   "chleb zytni krojony",
+   "mleko 3 2 1l",
+   25.806451612903224
+  ],
+  [
+   "chleb zytni krojony",
+   "mleko 2 1l",
+   27.586206896551722
+  ],
+  [
+   "chleb zytni krojony",
+   "zeszyt kratka a5 60 kartek",
+   35.55555555555555
+  ],
+  [
+   "chleb zytni krojony",
+   "zeszyt kratka a5 80 kartek",
+   35.55555555555555
+  ],
+  [
+   "chleb zytni krojony",
+   "ﬁltr ½ l ²",
+   18.75
+  ],
+  [
+   "chleb zytni krojonx",
+   "Chleb Żytni A",
+   73.33333333333334
+  ],
+  [
+   "chleb zytni krojonx",
+   "MLEKO 2% 1L C",
+   27.586206896551722
+  ],
+  [
+   "chleb zytni krojonx",
+   "Łódź, świeża!",
+   26.66666666666667
+  ],
+  [
+   "chleb zytni krojonx",
+   "  Woda   1,5L  ",
+   21.42857142857143
+  ],
+  [
+   "chleb zytni krojonx",
+   "A",
+   0.0
+  ],
+  [
+   "chleb zytni krojonx",
+   "",
+   0.0
+  ],
+  [
+   "chleb zytni krojonx",
+   "Śledź w oleju",
+   31.25
+  ],
+  [
+   "chleb zytni krojonx",
+   "Ser a gouda",
+   19.999999999999996
+  ],
+  [
+   "chleb zytni krojonx",
+   "Kawa 3,49 B",
+   14.28571428571429
+  ],
+  [
+   "chleb zytni krojonx",
+   "chleb zytni krojony",
+   94.73684210526316
+  ],
+  [
+   "chleb zytni krojonx",
+   "chleb zytni krojonx",
+   100.0
+  ],
+  [
+   "chleb zytni krojonx",
+   "krojony chleb zytni",
+   94.73684210526316
+  ],
+  [
+   "chleb zytni krojonx",
+   "mleko 3 2 1l",
+   25.806451612903224
+  ],
+  [
+   "chleb zytni krojonx",
+   "mleko 2 1l",
+   27.586206896551722
+  ],
+  [
+   "chleb zytni krojonx",
+   "zeszyt kratka a5 60 kartek",
+   35.55555555555555
+  ],
+  [
+   "chleb zytni krojonx",
+   "zeszyt kratka a5 80 kartek",
+   35.55555555555555
+  ],
+  [
+   "chleb zytni krojonx",
+   "ﬁltr ½ l ²",
+   18.75
+  ],
+  [
+   "krojony chleb zytni",
+   "Chleb Żytni A",
+   73.33333333333334
+  ],
+  [
+   "krojony chleb zytni",
+   "MLEKO 2% 1L C",
+   27.586206896551722
+  ],
+  [
+   "krojony chleb zytni",
+   "Łódź, świeża!",
+   26.66666666666667
+  ],
+  [
+   "krojony chleb zytni",
+   "  Woda   1,5L  ",
+   21.42857142857143
+  ],
+  [
+   "krojony chleb zytni",
+   "A",
+   0.0
+  ],
+  [
+   "krojony chleb zytni",
+   "",
+   0.0
+  ],
+  [
+   "krojony chleb zytni",
+   "Śledź w oleju",
+   31.25
+  ],
+  [
+   "krojony chleb zytni",
+   "Ser a gouda",
+   19.999999999999996
+  ],
+  [
+   "krojony chleb zytni",
+   "Kawa 3,49 B",
+   14.28571428571429
+  ],
+  [
+   "krojony chleb zytni",
+   "chleb zytni krojony",
+   100.0
+  ],
+  [
+   "krojony chleb zytni",
+   "chleb zytni krojonx",
+   94.73684210526316
+  ],
+  [
+   "krojony chleb zytni",
+   "krojony chleb zytni",
+   100.0
+  ],
+  [
+   "krojony chleb zytni",
+   "mleko 3 2 1l",
+   25.806451612903224
+  ],
+  [
+   "krojony chleb zytni",
+   "mleko 2 1l",
+   27.586206896551722
+  ],
+  [
+   "krojony chleb zytni",
+   "zeszyt kratka a5 60 kartek",
+   35.55555555555555
+  ],
+  [
+   "krojony chleb zytni",
+   "zeszyt kratka a5 80 kartek",
+   35.55555555555555
+  ],
+  [
+   "krojony chleb zytni",
+   "ﬁltr ½ l ²",
+   18.75
+  ],
+  [
+   "mleko 3 2 1l",
+   "Chleb Żytni A",
+   17.391304347826086
+  ],
+  [
+   "mleko 3 2 1l",
+   "MLEKO 2% 1L C",
+   90.9090909090909
+  ],
+  [
+   "mleko 3 2 1l",
+   "Łódź, świeża!",
+   26.086956521739136
+  ],
+  [
+   "mleko 3 2 1l",
+   "  Woda   1,5L  ",
+   38.095238095238095
+  ],
+  [
+   "mleko 3 2 1l",
+   "A",
+   0.0
+  ],
+  [
+   "mleko 3 2 1l",
+   "",
+   0.0
+  ],
+  [
+   "mleko 3 2 1l",
+   "Śledź w oleju",
+   31.999999999999996
+  ],
+  [
+   "mleko 3 2 1l",
+   "Ser a gouda",
+   26.086956521739136
+  ],
+  [
+   "mleko 3 2 1l",
+   "Kawa 3,49 B",
+   28.57142857142857
+  ],
+  [
+   "mleko 3 2 1l",
+   "chleb zytni krojony",
+   25.806451612903224
+  ],
+  [
+   "mleko 3 2 1l",
+   "chleb zytni krojonx",
+   25.806451612903224
+  ],
+  [
+   "mleko 3 2 1l",
+   "krojony chleb zytni",
+   25.806451612903224
+  ],
+  [
+   "mleko 3 2 1l",
+   "mleko 3 2 1l",
+   100.0
+  ],
+  [
+   "mleko 3 2 1l",
+   "mleko 2 1l",
+   90.9090909090909
+  ],
+  [
+   "mleko 3 2 1l",
+   "zeszyt kratka a5 60 kartek",
+   21.052631578947366
+  ],
+  [
+   "mleko 3 2 1l",
+   "zeszyt kratka a5 80 kartek",
+   21.052631578947366
+  ],
+  [
+   "mleko 3 2 1l",
+   "ﬁltr ½ l ²",
+   48.0
+  ],
+  [
+   "mleko 2 1l",
+   "Chleb Żytni A",
+   19.047619047619047
+  ],
+  [
+   "mleko 2 1l",
+   "MLEKO 2% 1L C",
+   100.0
+  ],
+  [
+   "mleko 2 1l",
+   "Łódź, świeża!",
+   28.57142857142857
+  ],
+  [
+   "mleko 2 1l",
+   "  Woda   1,5L  ",
+   42.10526315789473
+  ],
+  [
+   "mleko 2 1l",
+   "A",
+   0.0
+  ],
+  [
+   "mleko 2 1l",
+   "",
+   0.0
+  ],
+  [
+   "mleko 2 1l",
+   "Śledź w oleju",
+   34.78260869565217
+  ],
+  [
+   "mleko 2 1l",
+   "Ser a gouda",
+   28.57142857142857
+  ],
+  [
+   "mleko 2 1l",
+   "Kawa 3,49 B",
+   31.57894736842105
+  ],
+  [
+   "mleko 2 1l",
+   "chleb zytni krojony",
+   27.586206896551722
+  ],
+  [
+   "mleko 2 1l",
+   "chleb zytni krojonx",
+   27.586206896551722
+  ],
+  [
+   "mleko 2 1l",
+   "krojony chleb zytni",
+   27.586206896551722
+  ],
+  [
+   "mleko 2 1l",
+   "mleko 3 2 1l",
+   90.9090909090909
+  ],
+  [
+   "mleko 2 1l",
+   "mleko 2 1l",
+   100.0
+  ],
+  [
+   "mleko 2 1l",
+   "zeszyt kratka a5 60 kartek",
+   22.22222222222222
+  ],
+  [
+   "mleko 2 1l",
+   "zeszyt kratka a5 80 kartek",
+   22.22222222222222
+  ],
+  [
+   "mleko 2 1l",
+   "ﬁltr ½ l ²",
+   43.47826086956522
+  ],
+  [
+   "zeszyt kratka a5 60 kartek",
+   "Chleb Żytni A",
+   27.027027027027028
+  ],
+  [
+   "zeszyt kratka a5 60 kartek",
+   "MLEKO 2% 1L C",
+   22.22222222222222
+  ],
+  [
+   "zeszyt kratka a5 60 kartek",
+   "Łódź, świeża!",
+   16.216216216216218
+  ],
+  [
+   "zeszyt kratka a5 60 kartek",
+   "  Woda   1,5L  ",
+   22.857142857142854
+  ],
+  [
+   "zeszyt kratka a5 60 kartek",
+   "A",
+   7.4074074074074066
+  ],
+  [
+   "zeszyt kratka a5 60 kartek",
+   "",
+   0.0
+  ],
+  [
+   "zeszyt kratka a5 60 kartek",
+   "Śledź w oleju",
+   20.512820512820518
+  ],
+  [
+   "zeszyt kratka a5 60 kartek",
+   "Ser a gouda",
+   27.027027027027028
+  ],
+  [
+   "zeszyt kratka a5 60 kartek",
+   "Kawa 3,49 B",
+   28.57142857142857
+  ],
+  [
+   "zeszyt kratka a5 60 kartek",
+   "chleb zytni krojony",
+   35.55555555555555
+  ],
+  [
+   "zeszyt kratka a5 60 kartek",
+   "chleb zytni krojonx",
+   35.55555555555555
+  ],
+  [
+   "zeszyt kratka a5 60 kartek",
+   "krojony chleb zytni",
+   35.55555555555555
+  ],
+  [
+   "zeszyt kratka a5 60 kartek",
+   "mleko 3 2 1l",
+   21.052631578947366
+  ],
+  [
+   "zeszyt kratka a5 60 kartek",
+   "mleko 2 1l",
+   22.22222222222222
+  ],
+  [
+   "zeszyt kratka a5 60 kartek",
+   "zeszyt kratka a5 60 kartek",
+   100.0
+  ],
+  [
+   "zeszyt kratka a5 60 kartek",
+   "zeszyt kratka a5 80 kartek",
+   96.15384615384616
+  ],
+  [
+   "zeszyt kratka a5 60 kartek",
+   "ﬁltr ½ l ²",
+   25.64102564102564
+  ],
+  [
+   "zeszyt kratka a5 80 kartek",
+   "Chleb Żytni A",
+   27.027027027027028
+  ],
+  [
+   "zeszyt kratka a5 80 kartek",
+   "MLEKO 2% 1L C",
+   22.22222222222222
+  ],
+  [
+   "zeszyt kratka a5 80 kartek",
+   "Łódź, świeża!",
+   16.216216216216218
+  ],
+  [
+   "zeszyt kratka a5 80 kartek",
+   "  Woda   1,5L  ",
+   22.857142857142854
+  ],
+  [
+   "zeszyt kratka a5 80 kartek",
+   "A",
+   7.4074074074074066
+  ],
+  [
+   "zeszyt kratka a5 80 kartek",
+   "",
+   0.0
+  ],
+  [
+   "zeszyt kratka a5 80 kartek",
+   "Śledź w oleju",
+   20.512820512820518
+  ],
+  [
+   "zeszyt kratka a5 80 kartek",
+   "Ser a gouda",
+   27.027027027027028
+  ],
+  [
+   "zeszyt kratka a5 80 kartek",
+   "Kawa 3,49 B",
+   28.57142857142857
+  ],
+  [
+   "zeszyt kratka a5 80 kartek",
+   "chleb zytni krojony",
+   35.55555555555555
+  ],
+  [
+   "zeszyt kratka a5 80 kartek",
+   "chleb zytni krojonx",
+   35.55555555555555
+  ],
+  [
+   "zeszyt kratka a5 80 kartek",
+   "krojony chleb zytni",
+   35.55555555555555
+  ],
+  [
+   "zeszyt kratka a5 80 kartek",
+   "mleko 3 2 1l",
+   21.052631578947366
+  ],
+  [
+   "zeszyt kratka a5 80 kartek",
+   "mleko 2 1l",
+   22.22222222222222
+  ],
+  [
+   "zeszyt kratka a5 80 kartek",
+   "zeszyt kratka a5 60 kartek",
+   96.15384615384616
+  ],
+  [
+   "zeszyt kratka a5 80 kartek",
+   "zeszyt kratka a5 80 kartek",
+   100.0
+  ],
+  [
+   "zeszyt kratka a5 80 kartek",
+   "ﬁltr ½ l ²",
+   25.64102564102564
+  ],
+  [
+   "ﬁltr ½ l ²",
+   "Chleb Żytni A",
+   16.666666666666664
+  ],
+  [
+   "ﬁltr ½ l ²",
+   "MLEKO 2% 1L C",
+   43.47826086956522
+  ],
+  [
+   "ﬁltr ½ l ²",
+   "Łódź, świeża!",
+   16.666666666666664
+  ],
+  [
+   "ﬁltr ½ l ²",
+   "  Woda   1,5L  ",
+   36.36363636363637
+  ],
+  [
+   "ﬁltr ½ l ²",
+   "A",
+   0.0
+  ],
+  [
+   "ﬁltr ½ l ²",
+   "",
+   0.0
+  ],
+  [
+   "ﬁltr ½ l ²",
+   "Śledź w oleju",
+   23.076923076923073
+  ],
+  [
+   "ﬁltr ½ l ²",
+   "Ser a gouda",
+   25.0
+  ],
+  [
+   "ﬁltr ½ l ²",
+   "Kawa 3,49 B",
+   18.181818181818176
+  ],
+  [
+   "ﬁltr ½ l ²",
+   "chleb zytni krojony",
+   18.75
+  ],
+  [
+   "ﬁltr ½ l ²",
+   "chleb zytni krojonx",
+   18.75
+  ],
+  [
+   "ﬁltr ½ l ²",
+   "krojony chleb zytni",
+   18.75
+  ],
+  [
+   "ﬁltr ½ l ²",
+   "mleko 3 2 1l",
+   48.0
+  ],
+  [
+   "ﬁltr ½ l ²",
+   "mleko 2 1l",
+   43.47826086956522
+  ],
+  [
+   "ﬁltr ½ l ²",
+   "zeszyt kratka a5 60 kartek",
+   25.64102564102564
+  ],
+  [
+   "ﬁltr ½ l ²",
+   "zeszyt kratka a5 80 kartek",
+   25.64102564102564
+  ],
+  [
+   "ﬁltr ½ l ²",
+   "ﬁltr ½ l ²",
+   100.0
+  ]
+ ],
+ "safe_name": [
+  [
+   "druh@example.com",
+   "druh@example.com"
+  ],
+  [
+   "a b/c\\d:e",
+   "a_b_c_d_e"
+  ],
+  [
+   "..",
+   "x"
+  ],
+  [
+   "FV/7/2026",
+   "FV_7_2026"
+  ],
+  [
+   "zażółć+x-y.z",
+   "zażółć+x-y.z"
+  ],
+  [
+   "_a_",
+   "a"
+  ]
+ ],
+ "filename": [
+  [
+   "",
+   "Gotowy_Opis_Faktury-opisana.pdf"
+  ],
+  [
+   "FV/1\\2:3",
+   "FV-1-2-3-opisany.pdf"
+  ],
+  [
+   "../..",
+   "faktura-opisany.pdf"
+  ],
+  [
+   "  FV 7  ",
+   "FV 7-opisany.pdf"
+  ],
+  [
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-opisany.pdf"
+  ],
+  [
+   "ł/ó?",
+   "ł-ó-opisany.pdf"
+  ]
+ ],
+ "sheet": [
+  [
+   "https://docs.google.com/spreadsheets/d/AbC_123/edit?usp=sharing#gid=42",
+   "https://docs.google.com/spreadsheets/d/AbC_123/export?format=csv&gid=42"
+  ],
+  [
+   "https://docs.google.com/spreadsheets/d/x/edit?gid=5#gid=9",
+   "https://docs.google.com/spreadsheets/d/x/export?format=csv&gid=5"
+  ],
+  [
+   "http://docs.google.com/spreadsheets/d/x/edit",
+   null
+  ],
+  [
+   "https://evil.com/spreadsheets/d/x",
+   null
+  ],
+  [
+   "https://docs.google.com.evil.com/spreadsheets/d/x",
+   null
+  ],
+  [
+   "file:///etc/passwd",
+   null
+  ],
+  [
+   "",
+   null
+  ],
+  [
+   "HTTPS://Docs.Google.com/spreadsheets/d/q-1",
+   "https://docs.google.com/spreadsheets/d/q-1/export?format=csv"
+  ],
+  [
+   "https://docs.google.com/document/d/x",
+   null
+  ]
+ ],
+ "context": [
+  {
+   "input": {
+    "unit": "  Dla Harcerzy z X DH  ",
+    "invoice_number": "FV/1/2026",
+    "categories": [
+     {
+      "key": "MAT",
+      "cel": "Zbiórka",
+      "kwota": "10,50"
+     },
+     {
+      "key": "ZYW",
+      "cel": "Obóz *",
+      "kwota": "4.5"
+     }
+    ],
+    "uwagi": "",
+    "refundacja": "Nie dotyczy",
+    "forma_zwrotu": "nie dotyczy",
+    "data_wplywu": null,
+    "forma_korekty": "nie dotyczy",
+    "kwota_15": "nie dotyczy",
+    "zaksiegowano": "",
+    "zawyzona": "nie dotyczy",
+    "poz_bank": "nie dotyczy"
+   },
+   "context": {
+    "unit": "DLA HARCERZY Z X DH",
+    "categories": [
+     {
+      "static_text": "MATERIAŁY ZAKUPIONO I ZUŻYTO W CELU: ",
+      "cel": "Zbiórka",
+      "kwota": "10,50"
+     },
+     {
+      "static_text": "WYŻYWIENIE ZAKUPIONO I ZUŻYTO W CELU: ",
+      "cel": "Obóz *",
+      "kwota": "4,50"
+     }
+    ],
+    "suma": "15,00",
+    "uwagi": "",
+    "refundacja": "",
+    "options": {
+     "FORMA_ZWROTU": "nie dotyczy",
+     "DATA_WPLYWU": "2026-12-04",
+     "FORMA_KOREKTY": "nie dotyczy",
+     "KWOTA_15": "nie dotyczy",
+     "KWOTA_DOK": "15,00",
+     "KWOTA_BANK": "nie dotyczy",
+     "POZ_BANK": "nie dotyczy"
+    },
+    "optional_blocks": []
+   }
+  },
+  {
+   "input": {
+    "unit": "  Dla Harcerzy z X DH  ",
+    "invoice_number": "FV/1/2026",
+    "categories": [
+     {
+      "key": "MAT",
+      "cel": "Zbiórka",
+      "kwota": "10,50"
+     },
+     {
+      "key": "ZYW",
+      "cel": "Obóz *",
+      "kwota": "4.5"
+     }
+    ],
+    "uwagi": "",
+    "refundacja": "Zosia",
+    "forma_zwrotu": "gotówką",
+    "data_wplywu": "2020-01-02",
+    "forma_korekty": "nie dotyczy",
+    "kwota_15": "nie dotyczy",
+    "zaksiegowano": "",
+    "zawyzona": "nie dotyczy",
+    "poz_bank": "nie dotyczy"
+   },
+   "context": {
+    "unit": "DLA HARCERZY Z X DH",
+    "categories": [
+     {
+      "static_text": "MATERIAŁY ZAKUPIONO I ZUŻYTO W CELU: ",
+      "cel": "Zbiórka",
+      "kwota": "10,50"
+     },
+     {
+      "static_text": "WYŻYWIENIE ZAKUPIONO I ZUŻYTO W CELU: ",
+      "cel": "Obóz *",
+      "kwota": "4,50"
+     }
+    ],
+    "suma": "15,00",
+    "uwagi": "",
+    "refundacja": "Zosia",
+    "options": {
+     "FORMA_ZWROTU": "gotówką",
+     "DATA_WPLYWU": "2020-01-02",
+     "FORMA_KOREKTY": "nie dotyczy",
+     "KWOTA_15": "nie dotyczy",
+     "KWOTA_DOK": "15,00",
+     "KWOTA_BANK": "nie dotyczy",
+     "POZ_BANK": "nie dotyczy"
+    },
+    "optional_blocks": [
+     "DATA_WPLYWU",
+     "FORMA_ZWROTU",
+     "ZWROT_GOTOWKA"
+    ]
+   }
+  },
+  {
+   "input": {
+    "unit": "  Dla Harcerzy z X DH  ",
+    "invoice_number": "FV/1/2026",
+    "categories": [
+     {
+      "key": "MAT",
+      "cel": "Zbiórka",
+      "kwota": "10,50"
+     },
+     {
+      "key": "ZYW",
+      "cel": "Obóz *",
+      "kwota": "4.5"
+     }
+    ],
+    "uwagi": "",
+    "refundacja": "  ",
+    "forma_zwrotu": "gotówką",
+    "data_wplywu": null,
+    "forma_korekty": "nie dotyczy",
+    "kwota_15": "nie dotyczy",
+    "zaksiegowano": "",
+    "zawyzona": "nie dotyczy",
+    "poz_bank": "nie dotyczy"
+   },
+   "context": {
+    "unit": "DLA HARCERZY Z X DH",
+    "categories": [
+     {
+      "static_text": "MATERIAŁY ZAKUPIONO I ZUŻYTO W CELU: ",
+      "cel": "Zbiórka",
+      "kwota": "10,50"
+     },
+     {
+      "static_text": "WYŻYWIENIE ZAKUPIONO I ZUŻYTO W CELU: ",
+      "cel": "Obóz *",
+      "kwota": "4,50"
+     }
+    ],
+    "suma": "15,00",
+    "uwagi": "",
+    "refundacja": "",
+    "options": {
+     "FORMA_ZWROTU": "nie dotyczy",
+     "DATA_WPLYWU": "2026-12-04",
+     "FORMA_KOREKTY": "nie dotyczy",
+     "KWOTA_15": "nie dotyczy",
+     "KWOTA_DOK": "15,00",
+     "KWOTA_BANK": "nie dotyczy",
+     "POZ_BANK": "nie dotyczy"
+    },
+    "optional_blocks": []
+   }
+  },
+  {
+   "input": {
+    "unit": "  Dla Harcerzy z X DH  ",
+    "invoice_number": "FV/1/2026",
+    "categories": [
+     {
+      "key": "MAT",
+      "cel": "Zbiórka",
+      "kwota": "10,50"
+     },
+     {
+      "key": "ZYW",
+      "cel": "Obóz *",
+      "kwota": "4.5"
+     }
+    ],
+    "uwagi": "  u  ",
+    "refundacja": "Nie dotyczy",
+    "forma_zwrotu": "nie dotyczy",
+    "data_wplywu": null,
+    "forma_korekty": "kartą",
+    "kwota_15": "5+5",
+    "zaksiegowano": "",
+    "zawyzona": "nie dotyczy",
+    "poz_bank": "nie dotyczy"
+   },
+   "context": {
+    "unit": "DLA HARCERZY Z X DH",
+    "categories": [
+     {
+      "static_text": "MATERIAŁY ZAKUPIONO I ZUŻYTO W CELU: ",
+      "cel": "Zbiórka",
+      "kwota": "10,50"
+     },
+     {
+      "static_text": "WYŻYWIENIE ZAKUPIONO I ZUŻYTO W CELU: ",
+      "cel": "Obóz *",
+      "kwota": "4,50"
+     }
+    ],
+    "suma": "15,00",
+    "uwagi": "u",
+    "refundacja": "",
+    "options": {
+     "FORMA_ZWROTU": "nie dotyczy",
+     "DATA_WPLYWU": "2026-12-04",
+     "FORMA_KOREKTY": "kartą",
+     "KWOTA_15": "10,00",
+     "KWOTA_DOK": "15,00",
+     "KWOTA_BANK": "nie dotyczy",
+     "POZ_BANK": "nie dotyczy"
+    },
+    "optional_blocks": [
+     "FORMA_KOREKTY",
+     "KWOTA_15"
+    ]
+   }
+  },
+  {
+   "input": {
+    "unit": "  Dla Harcerzy z X DH  ",
+    "invoice_number": "FV/1/2026",
+    "categories": [
+     {
+      "key": "MAT",
+      "cel": "Zbiórka",
+      "kwota": "10,50"
+     },
+     {
+      "key": "ZYW",
+      "cel": "Obóz *",
+      "kwota": "4.5"
+     }
+    ],
+    "uwagi": "",
+    "refundacja": "Nie dotyczy",
+    "forma_zwrotu": "nie dotyczy",
+    "data_wplywu": null,
+    "forma_korekty": "nie dotyczy",
+    "kwota_15": "nie dotyczy",
+    "zaksiegowano": "14,99",
+    "zawyzona": "0,01",
+    "poz_bank": "12"
+   },
+   "context": {
+    "unit": "DLA HARCERZY Z X DH",
+    "categories": [
+     {
+      "static_text": "MATERIAŁY ZAKUPIONO I ZUŻYTO W CELU: ",
+      "cel": "Zbiórka",
+      "kwota": "10,50"
+     },
+     {
+      "static_text": "WYŻYWIENIE ZAKUPIONO I ZUŻYTO W CELU: ",
+      "cel": "Obóz *",
+      "kwota": "4,50"
+     }
+    ],
+    "suma": "15,00",
+    "uwagi": "",
+    "refundacja": "",
+    "options": {
+     "FORMA_ZWROTU": "nie dotyczy",
+     "DATA_WPLYWU": "2026-12-04",
+     "FORMA_KOREKTY": "nie dotyczy",
+     "KWOTA_15": "nie dotyczy",
+     "KWOTA_DOK": "14,99",
+     "KWOTA_BANK": "0,01",
+     "POZ_BANK": "12"
+    },
+    "optional_blocks": [
+     "KWOTA_BANK",
+     "KWOTA_DOK"
+    ]
+   }
+  },
+  {
+   "input": {
+    "unit": "  Dla Harcerzy z X DH  ",
+    "invoice_number": "FV/1/2026",
+    "categories": [
+     {
+      "key": "MAT",
+      "cel": "Zbiórka",
+      "kwota": "10,50"
+     },
+     {
+      "key": "ZYW",
+      "cel": "Obóz *",
+      "kwota": "4.5"
+     }
+    ],
+    "uwagi": "",
+    "refundacja": "Nie dotyczy",
+    "forma_zwrotu": "nie dotyczy",
+    "data_wplywu": null,
+    "forma_korekty": "nie dotyczy",
+    "kwota_15": "......",
+    "zaksiegowano": "10+5",
+    "zawyzona": "",
+    "poz_bank": "nie dotyczy"
+   },
+   "context": {
+    "unit": "DLA HARCERZY Z X DH",
+    "categories": [
+     {
+      "static_text": "MATERIAŁY ZAKUPIONO I ZUŻYTO W CELU: ",
+      "cel": "Zbiórka",
+      "kwota": "10,50"
+     },
+     {
+      "static_text": "WYŻYWIENIE ZAKUPIONO I ZUŻYTO W CELU: ",
+      "cel": "Obóz *",
+      "kwota": "4,50"
+     }
+    ],
+    "suma": "15,00",
+    "uwagi": "",
+    "refundacja": "",
+    "options": {
+     "FORMA_ZWROTU": "nie dotyczy",
+     "DATA_WPLYWU": "2026-12-04",
+     "FORMA_KOREKTY": "nie dotyczy",
+     "KWOTA_15": "......",
+     "KWOTA_DOK": "15,00",
+     "KWOTA_BANK": "nie dotyczy",
+     "POZ_BANK": "nie dotyczy"
+    },
+    "optional_blocks": [
+     "KWOTA_15"
+    ]
+   }
+  },
+  {
+   "input": {
+    "unit": "  Dla Harcerzy z X DH  ",
+    "invoice_number": "FV/1/2026",
+    "categories": [],
+    "uwagi": "",
+    "refundacja": "Nie dotyczy",
+    "forma_zwrotu": "nie dotyczy",
+    "data_wplywu": null,
+    "forma_korekty": "nie dotyczy",
+    "kwota_15": "nie dotyczy",
+    "zaksiegowano": "",
+    "zawyzona": "nie dotyczy",
+    "poz_bank": "nie dotyczy"
+   },
+   "context": {
+    "unit": "DLA HARCERZY Z X DH",
+    "categories": [],
+    "suma": null,
+    "uwagi": "",
+    "refundacja": "",
+    "options": {
+     "FORMA_ZWROTU": "nie dotyczy",
+     "DATA_WPLYWU": "2026-12-04",
+     "FORMA_KOREKTY": "nie dotyczy",
+     "KWOTA_15": "nie dotyczy",
+     "KWOTA_DOK": "0,00",
+     "KWOTA_BANK": "nie dotyczy",
+     "POZ_BANK": "nie dotyczy"
+    },
+    "optional_blocks": []
+   }
+  },
+  {
+   "input": {
+    "unit": "  Dla Harcerzy z X DH  ",
+    "invoice_number": "FV/1/2026",
+    "categories": [
+     {
+      "key": "KAC",
+      "cel": " x ",
+      "kwota": "1 000,5"
+     },
+     {
+      "key": "INNE",
+      "cel": "",
+      "kwota": "abc"
+     }
+    ],
+    "uwagi": "",
+    "refundacja": "Nie dotyczy",
+    "forma_zwrotu": "nie dotyczy",
+    "data_wplywu": null,
+    "forma_korekty": "nie dotyczy",
+    "kwota_15": "nie dotyczy",
+    "zaksiegowano": "",
+    "zawyzona": "nie dotyczy",
+    "poz_bank": "nie dotyczy"
+   },
+   "context": {
+    "unit": "DLA HARCERZY Z X DH",
+    "categories": [
+     {
+      "static_text": "KAUCJA:",
+      "cel": "x",
+      "kwota": "1000,50"
+     },
+     {
+      "static_text": "INNE W CELU: ",
+      "cel": "",
+      "kwota": "abc"
+     }
+    ],
+    "suma": "1000,50",
+    "uwagi": "",
+    "refundacja": "",
+    "options": {
+     "FORMA_ZWROTU": "nie dotyczy",
+     "DATA_WPLYWU": "2026-12-04",
+     "FORMA_KOREKTY": "nie dotyczy",
+     "KWOTA_15": "nie dotyczy",
+     "KWOTA_DOK": "1000,50",
+     "KWOTA_BANK": "nie dotyczy",
+     "POZ_BANK": "nie dotyczy"
+    },
+    "optional_blocks": []
+   }
+  },
+  {
+   "input": {
+    "unit": "  Dla Harcerzy z X DH  ",
+    "invoice_number": "FV/1/2026",
+    "categories": [
+     {
+      "key": "MAT",
+      "cel": "a",
+      "kwota": "1.500,00 zł"
+     }
+    ],
+    "uwagi": "",
+    "refundacja": "Nie dotyczy",
+    "forma_zwrotu": "nie dotyczy",
+    "data_wplywu": null,
+    "forma_korekty": "nie dotyczy",
+    "kwota_15": "nie dotyczy",
+    "zaksiegowano": "",
+    "zawyzona": "nie dotyczy",
+    "poz_bank": "nie dotyczy"
+   },
+   "context": {
+    "unit": "DLA HARCERZY Z X DH",
+    "categories": [
+     {
+      "static_text": "MATERIAŁY ZAKUPIONO I ZUŻYTO W CELU: ",
+      "cel": "a",
+      "kwota": "1500,00"
+     }
+    ],
+    "suma": "1500,00",
+    "uwagi": "",
+    "refundacja": "",
+    "options": {
+     "FORMA_ZWROTU": "nie dotyczy",
+     "DATA_WPLYWU": "2026-12-04",
+     "FORMA_KOREKTY": "nie dotyczy",
+     "KWOTA_15": "nie dotyczy",
+     "KWOTA_DOK": "1500,00",
+     "KWOTA_BANK": "nie dotyczy",
+     "POZ_BANK": "nie dotyczy"
+    },
+    "optional_blocks": []
+   }
+  }
+ ]
+}

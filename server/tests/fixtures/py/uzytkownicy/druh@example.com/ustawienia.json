@@ -1,0 +1,27 @@
+{
+    "unit": "V ŚDH Patria",
+    "recent_units": [
+        "Dla Harcerzy z V ŚDH",
+        "V ŚDH Patria"
+    ],
+    "arkusz": "https://docs.google.com/spreadsheets/d/AbC/edit#gid=7",
+    "last_update": "2026-12-04 12:38",
+    "refundacja": "Tak, dla Zosi",
+    "forma_zwrotu": "nie dotyczy",
+    "forma_korekty": "nie dotyczy",
+    "kwota_15": "nie dotyczy",
+    "zaksiegowano": "0,00",
+    "zawyżona": "nie dotyczy",
+    "poz_bank": "nie dotyczy",
+    "theme": "light",
+    "delete_source_pdf": false,
+    "category_descriptions": {
+        "MAT": {
+            "Zbiórka": 1
+        },
+        "ZYW": {
+            "Obóz *": 1
+        }
+    },
+    "buyer_id": "0bf67538"
+}

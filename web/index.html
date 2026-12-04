@@ -1,0 +1,389 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Generator Opisu Faktury</title>
+  <link rel="icon" href="/icon.png">
+  <link rel="stylesheet" href="/static/style.css?v=13">
+  <script src="/static/theme.js?v=13"></script>
+</head>
+<body>
+<div class="layout">
+  <!-- ===== Formularz ===== -->
+  <main class="form-col">
+    <header class="top">
+      <div class="title-row">
+        <button class="icon" id="btn-settings" title="Moje ustawienia" aria-label="Moje ustawienia">⚙</button>
+        <h1>GENERATOR OPISU FAKTURY</h1>
+      </div>
+      <div class="toolbar">
+        <span class="user muted" id="user-email"></span>
+        <span class="grow"></span>
+        <button id="btn-admin" hidden>Panel admina <span class="badge" id="admin-badge" hidden></span></button>
+        <button id="btn-history">Historia</button>
+        <button id="btn-account">Moje konto</button>
+        <button id="btn-logout">Wyloguj</button>
+      </div>
+    </header>
+
+    <section class="card">
+      <h2>0. Odbiorca</h2>
+      <input id="unit" list="units-list" autocomplete="off" aria-label="Odbiorca" placeholder="Dla Harcerzy z X DH">
+      <datalist id="units-list"></datalist>
+    </section>
+
+    <section class="card">
+      <h2>1. Plik faktury i baza</h2>
+      <div class="row">
+        <button id="btn-pick">Wybierz PDF</button>
+        <button id="btn-clear">Wyczyść</button>
+        <span class="muted grow" id="file-label">Brak pliku (możesz też upuścić PDF na podgląd)</span>
+        <input type="file" id="file-input" accept="application/pdf,.pdf" hidden>
+      </div>
+      <div class="row wrap">
+        <button id="btn-receipt-pick" title="Zdjęcia z galerii lub dysku">Zdjęcia paragonu</button>
+        <button id="btn-receipt-camera" title="Zrób zdjęcie aparatem">Aparat</button>
+        <span class="muted grow" id="receipt-label">Brak zdjęć paragonu</span>
+        <input type="file" id="receipt-input" accept="image/*" multiple hidden>
+        <input type="file" id="receipt-camera" accept="image/*" capture="environment" hidden>
+      </div>
+      <div class="receipt-list" id="receipt-list" hidden></div>
+      <div class="row">
+        <label for="search">Szukaj w bazie:</label>
+        <div class="suggest grow">
+          <input id="search" autocomplete="off" placeholder="min. 3 znaki numeru faktury">
+          <ul id="search-list" hidden></ul>
+        </div>
+        <button id="btn-open-link">Otwórz</button>
+      </div>
+      <div class="row">
+        <label for="invoice-number">Numer faktury:</label>
+        <input id="invoice-number" class="grow" autocomplete="off">
+      </div>
+      <div class="buyer-check" id="buyer-check" role="status" aria-live="polite"></div>
+      <div class="row wrap">
+        <button type="button" id="btn-categorize" class="gemini-btn" aria-label="Rozpoznaj pozycje i numer (Gemini)" title="Rozpoznaj pozycje i numer (Gemini)"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><defs><linearGradient id="gemini-grad" x1="3" y1="21" x2="21" y2="3" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#4285f4"/><stop offset="1" stop-color="#9b72cb"/></linearGradient></defs><path fill="url(#gemini-grad)" d="M12 1C12.6 7.1 16.9 11.4 23 12 16.9 12.6 12.6 16.9 12 23 11.4 16.9 7.1 12.6 1 12 7.1 11.4 11.4 7.1 12 1Z"/></svg></button>
+        <span class="muted small grow">Zdjęcia paragonu lub PDF faktury: odczytam pozycje, przypiszę je do kategorii i wpiszę numer dokumentu; sprawdź wynik w sekcji 2.</span>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>2. Cel zakupu</h2>
+      <div class="items-summary small" id="items-summary" role="status" hidden></div>
+      <div class="cats" id="cats">
+        <span class="head">Kategoria</span><span class="head desc">Opis celu</span><span class="head" style="text-align:right">Kwota (zł)</span>
+      </div>
+      <div class="row muted" style="margin-top:8px"><span id="total">Suma zaznaczonych: 0,00 zł</span></div>
+    </section>
+
+    <section class="card">
+      <h2>Uwagi</h2>
+      <input id="uwagi">
+    </section>
+
+    <section class="card">
+      <h2>3. Refundacja</h2>
+      <input id="refundacja">
+    </section>
+
+    <section class="card">
+      <h2>4. Pola opcjonalne</h2>
+      <div class="opts">
+        <label for="forma_zwrotu">Forma zapł. (priv):</label><select id="forma_zwrotu"></select>
+        <label for="data_wplywu">Data wpływu:</label><input id="data_wplywu" type="date">
+        <label for="forma_korekty">Forma korekty:</label><select id="forma_korekty"></select>
+        <label for="kwota_15">Środki 1,5%:</label><input id="kwota_15" class="num amount">
+        <label for="zaksiegowano">Zaksięgowano (+):</label>
+        <div class="row"><input id="zaksiegowano" class="num amount grow"><button class="icon" id="btn-sum" title="Wstaw sumę kategorii">∑</button></div>
+        <label for="zawyzona">Zawyżona (-):</label><input id="zawyzona" class="num amount">
+        <label for="poz_bank">Poz. ks. bank.:</label><input id="poz_bank">
+      </div>
+    </section>
+
+    <div class="actions">
+      <button class="primary" id="btn-generate">GENERUJ OPIS</button>
+    </div>
+    <div class="status" id="status">Gotowe.</div>
+    <footer class="muted">Wydano dla V ŚDH "Patria" — wykonał Roch Rupar</footer>
+  </main>
+
+  <!-- ===== Podgląd ===== -->
+  <aside class="preview-col">
+    <section class="card" id="drop-zone">
+      <div class="preview-tabs">
+        <button id="tab-invoice" class="active">Faktura</button>
+        <button id="tab-receipt" hidden>Paragon</button>
+        <button id="tab-result" disabled>Wynik</button>
+        <span class="grow"></span>
+        <button id="btn-download" disabled>Pobierz</button>
+        <button id="btn-print" disabled>Otwórz / drukuj</button>
+      </div>
+      <iframe class="pdf-frame" id="pdf-frame" title="Podgląd PDF" hidden></iframe>
+      <div class="pdf-empty" id="pdf-empty">
+        <div><img src="/icon.png" alt="">Wybierz lub upuść tu PDF faktury albo zdjęcia paragonu</div>
+      </div>
+      <div class="receipt-layout" id="receipt-layout" hidden>
+        <div class="rl-bar">
+          <span class="small muted grow" id="rl-info" aria-live="polite"></span>
+          <button type="button" id="btn-rl-auto" title="Wspólna skala: 1:1 albo tyle, ile potrzeba, żeby wszystko się zmieściło">Rozmiar automatyczny</button>
+        </div>
+        <div class="rl-pane" id="rl-pane">
+          <div class="rl-page" id="rl-page" aria-label="Strona A4 ze skanem paragonu"><div class="rl-margin" id="rl-margin"></div></div>
+        </div>
+      </div>
+    </section>
+  </aside>
+</div>
+
+<!-- ===== Ustawienia ===== -->
+<dialog id="settings">
+  <form method="dialog" id="settings-form">
+    <h2>Moje ustawienia domyślne</h2>
+    <p class="muted small">Ustawienia, podpowiedzi opisów i baza faktur są tylko Twoje — inni użytkownicy ich nie widzą.</p>
+    <div class="grid2">
+      <label for="s-unit">Domyślny odbiorca:</label><input id="s-unit" placeholder="Dla Harcerzy z X DH">
+      <label for="s-arkusz">Link do arkusza Google:</label><input id="s-arkusz" type="url">
+      <label for="s-refundacja">Refundacja:</label><input id="s-refundacja">
+      <label for="s-buyer">Nabywca (sprawdzanie dokumentów):</label>
+      <select id="s-buyer"><option value="">— brak (nie sprawdzaj) —</option></select>
+      <label for="s-theme">Motyw (ta przeglądarka):</label>
+      <select id="s-theme">
+        <option value="">systemowy</option><option value="light">jasny</option><option value="dark">ciemny</option>
+      </select>
+    </div>
+    <div class="sep"></div>
+    <div class="row">
+      <button type="button" id="btn-sync">Pobierz z arkusza</button>
+      <button type="button" id="btn-open-sheet">Otwórz arkusz</button>
+    </div>
+    <p class="muted status" id="csv-status"></p>
+    <div class="foot">
+      <button type="button" id="btn-settings-cancel">Anuluj</button>
+      <button type="submit" class="primary" id="btn-settings-save">ZAPISZ</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- ===== Narożniki paragonu ===== -->
+<dialog id="crop-editor" class="crop">
+  <div class="crop-head">
+    <h2>Narożniki paragonu <span class="muted small" id="crop-sub"></span></h2>
+    <div class="seg" role="group" aria-label="Widok">
+      <button type="button" id="btn-crop-view-corners" class="active" aria-pressed="true">Narożniki</button>
+      <button type="button" id="btn-crop-view-preview" aria-pressed="false" title="Wyprostowany, czarno-biały skan tego zdjęcia">Podgląd</button>
+    </div>
+  </div>
+  <p class="small muted" id="crop-hint"></p>
+  <div class="crop-body">
+    <div class="crop-stage" id="crop-stage"><canvas id="crop-canvas"></canvas>
+      <div class="zoom-ctl" role="group" aria-label="Powiększenie: narożniki">
+        <button type="button" class="icon" data-zoom="out" aria-label="Pomniejsz" title="Pomniejsz (−)">−</button>
+        <span class="zoom-level small" aria-live="polite">1×</span>
+        <button type="button" class="icon" data-zoom="in" aria-label="Powiększ" title="Powiększ (+)">+</button>
+        <button type="button" data-zoom="fit" aria-label="Dopasuj do okna" title="Dopasuj (0)">Dopasuj</button>
+      </div>
+    </div>
+    <div class="crop-preview" id="crop-preview" hidden>
+      <img id="crop-preview-img" alt="Podgląd skanu" hidden>
+      <div class="crop-preview-msg" id="crop-preview-msg" role="status" hidden></div>
+      <span class="crop-preview-size small" id="crop-preview-size"></span>
+      <div class="zoom-ctl" role="group" aria-label="Powiększenie: podgląd skanu">
+        <button type="button" class="icon" data-zoom="out" aria-label="Pomniejsz" title="Pomniejsz (−)">−</button>
+        <span class="zoom-level small" aria-live="polite">1×</span>
+        <button type="button" class="icon" data-zoom="in" aria-label="Powiększ" title="Powiększ (+)">+</button>
+        <button type="button" data-zoom="fit" aria-label="Dopasuj do okna" title="Dopasuj (0)">Dopasuj</button>
+      </div>
+    </div>
+  </div>
+  <div class="foot">
+    <button type="button" class="icon" id="btn-crop-left" title="Obróć w lewo" aria-label="Obróć w lewo">↺</button>
+    <button type="button" class="icon" id="btn-crop-right" title="Obróć w prawo" aria-label="Obróć w prawo">↻</button>
+    <button type="button" id="btn-crop-reset">Reset</button>
+    <span class="grow"></span>
+    <button type="button" id="btn-crop-cancel">Anuluj</button>
+    <button type="button" class="primary" id="btn-crop-ok">Zatwierdź</button>
+  </div>
+</dialog>
+
+<!-- ===== Historia i statystyki ===== -->
+<dialog id="history" class="wide">
+  <form method="dialog">
+    <div class="row">
+      <h2 class="grow" style="margin:0">Historia i statystyki</h2>
+      <div class="scope-tabs" id="scope-tabs" hidden>
+        <button type="button" data-scope="me" class="active">Moja</button>
+        <button type="button" data-scope="all">Globalna</button>
+      </div>
+    </div>
+    <div class="stat-tiles" id="stat-tiles" style="margin-top:12px"></div>
+    <div class="stat-cols">
+      <div id="stat-users-box" hidden>
+        <h3>Użytkownicy</h3>
+        <table class="users"><thead><tr><th>Użytkownik</th><th class="num">Opisów</th><th class="num">Suma (zł)</th><th>Ostatni</th></tr></thead><tbody id="stat-users"></tbody></table>
+      </div>
+      <div>
+        <h3>Odbiorcy</h3>
+        <table class="users"><thead><tr><th>Odbiorca</th><th class="num">Opisów</th><th class="num">Suma (zł)</th></tr></thead><tbody id="stat-units"></tbody></table>
+      </div>
+      <div>
+        <h3>Kategorie</h3>
+        <table class="users"><thead><tr><th>Kategoria</th><th class="num">Użyć</th><th class="num">Suma (zł)</th></tr></thead><tbody id="stat-cats"></tbody></table>
+      </div>
+      <div>
+        <h3>Miesiące</h3>
+        <table class="users"><thead><tr><th>Miesiąc</th><th class="num">Opisów</th><th class="num">Suma (zł)</th></tr></thead><tbody id="stat-months"></tbody></table>
+      </div>
+      <div>
+        <h3>Najczęstsze opisy</h3>
+        <table class="users"><thead><tr><th>Opis</th><th class="num">Użyć</th></tr></thead><tbody id="stat-desc"></tbody></table>
+      </div>
+    </div>
+    <div class="sep"></div>
+    <h3>Wygenerowane opisy</h3>
+    <div class="table-wrap">
+      <table class="users">
+        <thead><tr><th>Data</th><th class="col-user" hidden>Użytkownik</th><th>Nr faktury</th><th>Odbiorca</th><th class="num">Kwota (zł)</th><th>Faktura</th><th></th></tr></thead>
+        <tbody id="history-body"></tbody>
+      </table>
+    </div>
+    <p class="status small" id="history-status"></p>
+    <div class="foot">
+      <button type="button" class="danger" id="btn-history-clear">Wyczyść historię</button>
+      <span class="grow"></span>
+      <button type="button" id="btn-history-close">Zamknij</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- ===== Zgoda (pierwsze logowanie, gdy nie było pytania przy rejestracji) ===== -->
+<dialog id="consent">
+  <form method="dialog">
+    <h2>Zbieranie danych</h2>
+    <p class="notice" id="consent-notice"></p>
+    <div class="foot">
+      <button value="no" id="btn-consent-no">Nie zgadzam się</button>
+      <button value="yes" class="primary" id="btn-consent-yes">Zgadzam się</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- ===== Moje konto ===== -->
+<dialog id="account">
+  <form method="dialog" id="account-form">
+    <h2>Moje konto <span class="muted small" id="a-email"></span></h2>
+    <div class="grid2">
+      <label for="a-unit">Odbiorca:</label><input id="a-unit" maxlength="200" placeholder="Dla Harcerzy z X DH">
+    </div>
+    <p class="notice small" id="a-notice"></p>
+    <label class="check"><input type="checkbox" id="a-collect"> Zgadzam się na zbieranie danych faktur i opisów</label>
+    <div class="row" style="margin-top:8px"><button type="button" id="btn-account-save">Zapisz</button><span class="status small" id="a-status"></span></div>
+
+    <div class="sep"></div>
+    <h3>Zmiana hasła</h3>
+    <div class="grid2">
+      <label for="a-old">Obecne hasło:</label><input id="a-old" type="password" autocomplete="current-password">
+      <label for="a-new">Nowe hasło:</label><input id="a-new" type="password" autocomplete="new-password">
+      <label for="a-new2">Powtórz nowe:</label><input id="a-new2" type="password" autocomplete="new-password">
+    </div>
+    <div class="row" style="margin-top:8px"><button type="button" id="btn-password">Zmień hasło</button><span class="status small" id="p-status"></span></div>
+
+    <div class="sep"></div>
+    <h3>Usunięcie konta</h3>
+    <p class="muted small">Usuwa konto i wszystkie zebrane dane Twoich faktur. Tego nie da się cofnąć.</p>
+    <div class="row">
+      <input id="d-password" type="password" class="grow" placeholder="Twoje hasło" autocomplete="current-password">
+      <button type="button" class="danger" id="btn-delete-account">Usuń konto</button>
+    </div>
+    <p class="status small" id="d-status"></p>
+
+    <div class="foot"><button type="button" id="btn-account-close">Zamknij</button></div>
+  </form>
+</dialog>
+
+<!-- ===== Panel administratora ===== -->
+<dialog id="admin" class="wide">
+  <form method="dialog">
+    <h2>Panel administratora</h2>
+    <div class="table-wrap">
+      <table class="users">
+        <thead><tr><th>E-mail</th><th>Odbiorca</th><th>Rola</th><th>Status</th><th>Zgoda</th><th></th></tr></thead>
+        <tbody id="users-body"></tbody>
+      </table>
+    </div>
+    <div class="mail-box" id="mail-box" hidden>
+      <div class="row">
+        <strong class="grow" id="mail-title">Gotowy e-mail</strong>
+        <button type="button" id="btn-mail-copy">Kopiuj treść</button>
+        <a class="button primary" id="mail-link" href="#">Otwórz w programie pocztowym</a>
+      </div>
+      <div class="grid2">
+        <label for="mail-to">Do:</label><input id="mail-to" readonly>
+        <label for="mail-subject">Temat:</label><input id="mail-subject" readonly>
+      </div>
+      <textarea id="mail-body" rows="12" readonly></textarea>
+      <p class="muted small">Hasło nie jest nigdzie zapisane — po zamknięciu tego okna nie da się go odczytać.</p>
+    </div>
+    <p class="status small" id="admin-status"></p>
+
+    <div class="sep"></div>
+    <h3>Kategorie do weryfikacji <span class="badge" id="cat-badge" hidden></span></h3>
+    <p class="muted small">Przypisania nazw pozycji zgłoszone przez użytkowników, które nie zgadzają się z Twoimi albo są nowe. Zatwierdzone trafiają do pamięci rozpoznawania.</p>
+    <div class="table-wrap">
+      <table class="users">
+        <thead><tr><th>Pozycja</th><th>Kategoria użytkownika</th><th>Użytkownik</th><th>Powód</th><th>Podobne przypisanie admina</th><th>Przypisz</th><th></th></tr></thead>
+        <tbody id="cat-pending-body"></tbody>
+      </table>
+    </div>
+    <p class="status small" id="cat-status"></p>
+    <h4 class="sub">Dodaj przypisanie</h4>
+    <div class="add-cat">
+      <input id="ac-name" placeholder="nazwa pozycji, np. Chleb żytni" maxlength="200" aria-label="Nazwa pozycji">
+      <select id="ac-cat" aria-label="Kategoria"></select>
+      <button type="button" class="primary" id="btn-add-cat">Dodaj</button>
+    </div>
+
+    <div class="sep"></div>
+    <h3>Nabywcy</h3>
+    <p class="muted small">Dane, które mają być na fakturach i paragonach. Użytkownicy wybierają swojego nabywcę w ustawieniach; aplikacja tylko ostrzega, gdy dokument nie zawiera jego danych.</p>
+    <div class="table-wrap">
+      <table class="users">
+        <thead><tr><th>Nazwa</th><th>NIP</th><th>Adres</th><th></th></tr></thead>
+        <tbody id="buyers-body"></tbody>
+      </table>
+    </div>
+    <h4 class="sub" id="buyer-form-title">Dodaj nabywcę</h4>
+    <div class="buyer-form">
+      <label for="b-name">Nazwa:</label><input id="b-name" maxlength="200" autocomplete="off">
+      <label for="b-street">Ulica i numer:</label><input id="b-street" maxlength="150" placeholder="np. ul. Przykładowa 1/2" autocomplete="off">
+      <label for="b-postal">Kod pocztowy:</label><input id="b-postal" maxlength="6" placeholder="00-000" inputmode="numeric" autocomplete="off">
+      <label for="b-city">Miasto:</label><input id="b-city" maxlength="100" autocomplete="off">
+      <label for="b-nip">NIP:</label><input id="b-nip" maxlength="20" inputmode="numeric" autocomplete="off">
+    </div>
+    <div class="row" style="margin-top:8px">
+      <button type="button" class="primary" id="btn-buyer-save">Dodaj</button>
+      <button type="button" id="btn-buyer-cancel" hidden>Anuluj edycję</button>
+      <span class="status small grow" id="buyer-status" role="status"></span>
+    </div>
+
+    <div class="sep"></div>
+    <h3>Dodaj użytkownika</h3>
+    <div class="add-user">
+      <input id="n-email" type="email" placeholder="e-mail">
+      <input id="n-unit" placeholder="odbiorca">
+      <select id="n-role"><option value="user">user</option><option value="admin">admin</option></select>
+      <input id="n-password" type="password" placeholder="hasło (puste = losowe)" autocomplete="new-password">
+      <button type="button" class="primary" id="btn-add-user">Dodaj</button>
+    </div>
+    <div class="foot"><button type="button" id="btn-admin-close">Zamknij</button></div>
+  </form>
+</dialog>
+
+<script src="/static/documents.js?v=13"></script>
+<script src="/static/app.js?v=13"></script>
+<script src="/static/items.js?v=13"></script>
+<script src="/static/account.js?v=13"></script>
+<script src="/static/history.js?v=13"></script>
+<script src="/static/receipt.js?v=13"></script>
+</body>
+</html>
