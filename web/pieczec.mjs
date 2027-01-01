@@ -1,7 +1,7 @@
 // Pieczętowanie PDF: konwersja do skali szarości bez rasteryzacji oraz czerwony numer lp.
 
-const MARGINES = (10 * 72) / 25.4; // ~10 mm w punktach PDF
-const ROZMIAR_CZCIONKI = 11;
+const MARGINES = (6 * 72) / 25.4; // 6 mm: bliżej drukarki często już nie drukują
+const ROZMIAR_CZCIONKI = 14;
 
 const WINANSI_DODATKOWE = new Set([
   0x20ac, 0x201a, 0x0192, 0x201e, 0x2026, 0x2020, 0x2021, 0x02c6, 0x2030,

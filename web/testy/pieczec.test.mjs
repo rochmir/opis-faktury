@@ -82,13 +82,13 @@ async function stworzKolorowyPdf({ obrot = 0, dziedziczObrot = false, cropBox = 
 function sprawdzPrawyGorny(element, viewport, oczekiwanyTekst, opis = "") {
   assert.ok(element, `Brak napisu "${oczekiwanyTekst}" (${opis})`);
   assert.equal(element.str, oczekiwanyTekst);
-  assert.ok(element.m[0] > 10 && element.m[0] < 12, `Oczekiwano prostego tekstu ~11pt, m[0]=${element.m[0]} (${opis})`);
+  assert.ok(element.m[0] > 13 && element.m[0] < 15, `Oczekiwano prostego tekstu ~14pt, m[0]=${element.m[0]} (${opis})`);
   assert.ok(Math.abs(element.m[1]) < 0.1, `Oczekiwano tekstu poziomego, m[1]=${element.m[1]} (${opis})`);
-  assert.ok(element.m[3] < -10 && element.m[3] > -12, `Oczekiwano tekstu nieodwroconego, m[3]=${element.m[3]} (${opis})`);
+  assert.ok(element.m[3] < -13 && element.m[3] > -15, `Oczekiwano tekstu nieodwroconego, m[3]=${element.m[3]} (${opis})`);
 
   const odPrawej = viewport.width - (element.x + element.width);
-  assert.ok(odPrawej > 20 && odPrawej < 45, `Odleglosc od prawej krawedzi=${odPrawej} (${opis})`);
-  assert.ok(element.y > 28 && element.y < 60, `Odleglosc bazowej od gornej krawedzi=${element.y} (${opis})`);
+  assert.ok(odPrawej > 14 && odPrawej < 20, `Odleglosc od prawej krawedzi=${odPrawej} (${opis})`);
+  assert.ok(element.y > 24 && element.y < 34, `Odleglosc bazowej od gornej krawedzi=${element.y} (${opis})`);
 }
 
 test("brak zmian przy pustym lp i szary=false", async () => {

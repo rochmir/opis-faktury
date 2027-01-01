@@ -53,10 +53,18 @@ function wybranoKsiazke() {
   wStatus("");
 }
 
-async function dodajWyciagi(pliki) {
-  const { czytajWyciag } = await wyciagModul();
-  const bledy = [];
+async function dodajWyciagi(wybrane) {
+  const [{ czytajWyciag }, { czyZip, pdfyZZip }] = await Promise.all([wyciagModul(), import("/static/zip.mjs")]);
+  const bledy = [], pliki = [];
   wStatus("Czytam wyciągi…");
+  for (const plik of wybrane) {
+    if (!czyZip(plik)) { pliki.push(plik); continue; }
+    try {
+      const paczka = await pdfyZZip(plik);
+      pliki.push(...paczka.pliki);
+      bledy.push(...paczka.bledy.map((b) => `${plik.name}, ${b}`));
+    } catch (e) { bledy.push(`${plik.name}: ${e.message}`); }
+  }
   for (const plik of pliki) {
     try {
       const { strony } = await pdfContent(plik);
@@ -73,7 +81,7 @@ async function dodajWyciagi(pliki) {
 
 async function porownaj() {
   if (W.zajete) return;
-  if (!W.wyciagi.length) { wStatus("Najpierw wybierz wyciągi w PDF.", "error"); return; }
+  if (!W.wyciagi.length) { wStatus("Najpierw wybierz wyciągi (PDF albo ZIP).", "error"); return; }
   const [jednostka, rok] = [$("w-jednostka").value, $("w-rok").value];
   if (!jednostka || !rok) { wStatus("Najpierw wybierz książkę z ZiHeR (potrzebne jest rozszerzenie).", "error"); return; }
   zajmij(true);
