@@ -9,7 +9,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::ai::{self, Input, MAX_ITEMS};
-use crate::{App, Error, Result, catmemory, service, util};
+use crate::{App, Error, Result, catmemory, modele, service, util};
 
 const KAC_WORD: &str = "kaucj";
 const FEWSHOT_MAX: usize = 40;
@@ -121,6 +121,9 @@ pub fn run(app: &App, user: &str, request: Request) -> Result<Value> {
         _ => Input::Text(&doc_text),
     };
     let ai = &app.ai;
+    let own = modele::for_invoices(app, user)?;
+    let own = own.as_ref();
+    let enabled = ai.enabled_for(own);
     let readable = scan.is_some() || !doc_text.trim().is_empty();
 
     let (mut number, mut number_conf) = (String::new(), 0.0);
@@ -147,9 +150,9 @@ pub fn run(app: &App, user: &str, request: Request) -> Result<Value> {
     let mut ai_used = false;
     let mut extraction = if rows.is_empty() { "none" } else { "parser" };
 
-    if (rows.is_empty() || !consistent(rows.iter(), total)) && ai.enabled() && readable {
+    if (rows.is_empty() || !consistent(rows.iter(), total)) && enabled && readable {
         ai_used = true;
-        match ai.run(user, &ai::EXTRACT_ITEMS, input(), None, false) {
+        match ai.run(user, own, &ai::EXTRACT_ITEMS, input(), None, false) {
             Err(e) if !e.ai || rows.is_empty() => return Err(e),
             Err(e) => warnings.push(format!("Nie udało się dokładniej odczytać pozycji przez AI ({}).", e.status)),
             Ok(out) => {
@@ -167,16 +170,16 @@ pub fn run(app: &App, user: &str, request: Request) -> Result<Value> {
                 }
             }
         }
-    } else if source == "pdf_inline" && !ai.enabled() {
+    } else if source == "pdf_inline" && !enabled {
         return Err(Error::ai(503, "Ten PDF to skan bez warstwy tekstu — odczyt pozycji wymaga włączonego AI."));
     }
 
     // Numer dokumentu: z OCR paragonu, a gdy go brak/niepewny albo źródło to PDF/tekst — AI.
     let mut number_source = if number.is_empty() { "" } else { "ocr" };
     let mut number_suggestion_id = String::new();
-    if ai.enabled() && readable && (source != "receipt_ocr" || number.is_empty() || number_conf < NUMBER_MIN_CONFIDENCE) {
+    if enabled && readable && (source != "receipt_ocr" || number.is_empty() || number_conf < NUMBER_MIN_CONFIDENCE) {
         ai_used = true;
-        match ai.run(user, &ai::INVOICE_NUMBER, input(), None, true) {
+        match ai.run(user, own, &ai::INVOICE_NUMBER, input(), None, true) {
             Err(e) if !e.ai => return Err(e),
             Err(e) => warnings.push(format!("Nie udało się odczytać numeru dokumentu przez AI ({}).", e.status)),
             Ok(out) => {
@@ -227,14 +230,14 @@ pub fn run(app: &App, user: &str, request: Request) -> Result<Value> {
     }
 
     // 3. Gemini dla reszty
-    if !todo.is_empty() && ai.enabled() {
+    if !todo.is_empty() && enabled {
         ai_used = true;
         let block: Vec<String> = todo
             .iter()
             .map(|&i| format!("{i}\t{}\t{}", util::squash_spaces(&rows[i].name), fmt_amount(rows[i].amount)))
             .collect();
         let context = fewshot(app, &rows, &todo);
-        match ai.run(user, &ai::CATEGORIZE_ITEMS, Input::Text(&block.join("\n")), Some(&context), false) {
+        match ai.run(user, own, &ai::CATEGORIZE_ITEMS, Input::Text(&block.join("\n")), Some(&context), false) {
             Err(e) if !e.ai => return Err(e),
             Err(e) => warnings.push(format!(
                 "Nie udało się skorzystać z AI ({}). Pozycje wymagają ręcznego przypisania.",
@@ -297,13 +300,13 @@ pub fn run(app: &App, user: &str, request: Request) -> Result<Value> {
         "min_confidence": threshold,
         "items": items,
         "ai_used": ai_used,
-        "model": ai_used.then(|| ai.config.model.clone()),
+        "model": ai_used.then(|| ai.model_name(own).to_string()),
     });
     if !warnings.is_empty() {
         result["warning"] = json!(warnings.join(" "));
     }
     // Pełny wynik + tekst dokumentu: potrzebne w zbiorze danych (za zgodą).
-    let id = ai.remember(user, "categorize", result.clone(), source, &doc_text);
+    let id = ai.remember_from(own, user, "categorize", result.clone(), source, &doc_text);
     result["categorization_id"] = json!(id);
     crate::log!("categorize: {user} ({source}, pozycji {}, ai={ai_used})", out.len());
     Ok(result)

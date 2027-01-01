@@ -68,8 +68,8 @@ function mailTemplate(kind, email, password) {
   const access = `Adres: ${url}\nLogin: ${email}\nHasło: ${password}`;
   if (kind === "reset") {
     return {
-      subject: "Nowe hasło do Generatora Opisu Faktury",
-      body: `Czuwaj!\n\nNa Twoją prośbę ustawiono nowe hasło do Generatora Opisu Faktury.\n\n${access}\n\n`
+      subject: "Nowe hasło do aplikacji VATra",
+      body: `Czuwaj!\n\nNa Twoją prośbę ustawiono nowe hasło do aplikacji VATra.\n\n${access}\n\n`
         + "Po zalogowaniu zmień hasło w „Moje konto” → „Zmiana hasła”.\n\nPozdrawiam",
     };
   }

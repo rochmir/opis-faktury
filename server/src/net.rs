@@ -8,15 +8,49 @@ use serde_json::Value;
 pub trait Net: Send + Sync {
     /// POST JSON do Gemini; klucz idzie w nagłówku, nie w adresie (adresy lądują w logach).
     fn gemini(&self, url: &str, key: &str, body: &Value) -> Result<Value, String>;
+    /// POST JSON do dostawcy AI z własnym kluczem użytkownika (klucz w nagłówkach). Bez przekierowań.
+    fn post_json(&self, url: &str, headers: &[(&str, &str)], body: &Value) -> Result<Value, NetError>;
+    /// GET z nagłówkami (token dostępu). Bez przekierowań.
+    fn get(&self, url: &str, headers: &[(&str, &str)]) -> Result<Vec<u8>, NetError>;
+    /// POST formularza z sekretem w treści. Bez przekierowań.
+    fn post_form(&self, url: &str, fields: &[(&str, &str)]) -> Result<Value, NetError>;
     /// Cloudflare siteverify: surowa odpowiedź JSON.
     fn siteverify(&self, secret: &str, token: &str, remote_ip: &str) -> Result<Value, String>;
     /// GET z limitem: czyta najwyżej `limit` bajtów.
     fn fetch(&self, url: &str, limit: u64) -> Result<Vec<u8>, String>;
 }
 
+/// Celowo bez treści: odpowiedź dostawcy i komunikaty sieci nie mogą trafić do logów ani do użytkownika.
+#[derive(Debug, PartialEq, Eq)]
+pub enum NetError {
+    Status(u16),
+    Polaczenie,
+}
+
 pub const VERIFY_URL: &str = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 
 pub struct RealNet;
+
+/// Żądania z kluczem: przekierowanie wyniosłoby klucz pod inny adres.
+fn keyed_agent(timeout_s: u64) -> ureq::Agent {
+    ureq::Agent::config_builder()
+        .timeout_global(Some(Duration::from_secs(timeout_s)))
+        .max_redirects(0)
+        .build()
+        .into()
+}
+
+type Response = ureq::http::Response<ureq::Body>;
+
+/// 3xx przy `max_redirects(0)` wraca jako zwykła odpowiedź, więc też jest tu błędem.
+fn success(result: Result<Response, ureq::Error>) -> Result<Response, NetError> {
+    match result {
+        Ok(response) if response.status().is_success() => Ok(response),
+        Ok(response) => Err(NetError::Status(response.status().as_u16())),
+        Err(ureq::Error::StatusCode(code)) => Err(NetError::Status(code)),
+        Err(_) => Err(NetError::Polaczenie),
+    }
+}
 
 fn agent(timeout_s: u64) -> ureq::Agent {
     ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(timeout_s))).build().into()
@@ -24,8 +58,30 @@ fn agent(timeout_s: u64) -> ureq::Agent {
 
 impl Net for RealNet {
     fn gemini(&self, url: &str, key: &str, body: &Value) -> Result<Value, String> {
-        let mut response = agent(30).post(url).header("x-goog-api-key", key).send_json(body).map_err(|e| e.to_string())?;
+        let mut response = keyed_agent(30).post(url).header("x-goog-api-key", key).send_json(body).map_err(|e| e.to_string())?;
         response.body_mut().read_json().map_err(|e| e.to_string())
+    }
+
+    fn post_json(&self, url: &str, headers: &[(&str, &str)], body: &Value) -> Result<Value, NetError> {
+        // Długi limit: wyciąg to do 200 000 znaków.
+        let mut request = keyed_agent(150).post(url);
+        for (name, value) in headers {
+            request = request.header(*name, *value);
+        }
+        success(request.send_json(body))?.body_mut().read_json().map_err(|_| NetError::Polaczenie)
+    }
+
+    fn get(&self, url: &str, headers: &[(&str, &str)]) -> Result<Vec<u8>, NetError> {
+        let mut request = keyed_agent(30).get(url);
+        for (name, value) in headers {
+            request = request.header(*name, *value);
+        }
+        success(request.call())?.body_mut().read_to_vec().map_err(|_| NetError::Polaczenie)
+    }
+
+    fn post_form(&self, url: &str, fields: &[(&str, &str)]) -> Result<Value, NetError> {
+        let fields = fields.iter().copied();
+        success(keyed_agent(15).post(url).send_form(fields))?.body_mut().read_json().map_err(|_| NetError::Polaczenie)
     }
 
     fn siteverify(&self, secret: &str, token: &str, remote_ip: &str) -> Result<Value, String> {
@@ -35,7 +91,7 @@ impl Net for RealNet {
     }
 
     fn fetch(&self, url: &str, limit: u64) -> Result<Vec<u8>, String> {
-        let response = agent(20).get(url).header("User-Agent", "GeneratorOpisuFV").call().map_err(|e| e.to_string())?;
+        let response = agent(20).get(url).header("User-Agent", "VATra").call().map_err(|e| e.to_string())?;
         let mut out = Vec::new();
         response.into_body().into_reader().take(limit).read_to_end(&mut out).map_err(|e| e.to_string())?;
         Ok(out)

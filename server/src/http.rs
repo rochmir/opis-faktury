@@ -20,8 +20,10 @@ use tower_http::services::ServeDir;
 use crate::ai::{self, Input};
 use crate::buyers::BuyerData;
 use crate::categorize::{self, LearnItem};
+use crate::druzyna::{self, DruzynaIn};
+use crate::modele::{self, ModelIn, Wybor, ZadaniaIn};
 use crate::service::{self, DocumentIn};
-use crate::{App, Error, Result, collect, profiles, session, users, util};
+use crate::{App, Error, Result, collect, google, ksef, profiles, rozszerzenie, session, users, util};
 
 const MAX_AI_TEXT_CHARS: usize = 100_000;
 const MIB: usize = 1024 * 1024;
@@ -39,6 +41,10 @@ impl IntoResponse for Error {
 fn ok(value: Value) -> Reply {
     Ok(axum::Json(value))
 }
+
+/// Originy modeli lokalnych do `connect-src`; ustawia je strona `/`, czyta `security_headers`.
+#[derive(Clone)]
+struct ConnectOrigins(Vec<String>);
 
 /// Praca z dyskiem, Argon2 i siecią poza pętlą asynchroniczną.
 async fn blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T> + Send + 'static) -> Result<T> {
@@ -135,15 +141,22 @@ async fn file(app: &App, name: &str, content_type: &'static str) -> Response {
     }
 }
 
+fn not_found() -> Error {
+    Error::new(404, "Not Found")
+}
+
 fn redirect(to: &'static str) -> Response {
     (StatusCode::SEE_OTHER, [(header::LOCATION, to)]).into_response()
 }
 
 async fn index(State(app): Shared, headers: HeaderMap) -> Result<Response> {
-    Ok(match session_user(&app, &headers).await? {
-        Some(_) => file(&app, "index.html", "text/html; charset=utf-8").await,
-        None => redirect("/login"),
-    })
+    let Some(user) = session_user(&app, &headers).await? else { return Ok(redirect("/login")) };
+    let worker = app.clone();
+    // Uszkodzony plik modeli nie może zablokować strony.
+    let origins = blocking(move || Ok(modele::local_origins(&worker, &user).unwrap_or_default())).await?;
+    let mut response = file(&app, "index.html", "text/html; charset=utf-8").await;
+    response.extensions_mut().insert(ConnectOrigins(origins));
+    Ok(response)
 }
 
 async fn login_page(State(app): Shared, headers: HeaderMap) -> Result<Response> {
@@ -165,6 +178,7 @@ async fn auth_config(State(app): Shared, ClientIp(ip): ClientIp) -> Reply {
         "domains": app.users.allowed_domains(),
         "min_password": users::MIN_PASSWORD_LEN,
         "notice": collect::NOTICE,
+        "google": app.config.google.is_some(),
     }))
 }
 
@@ -186,6 +200,82 @@ async fn login(State(app): Shared, ClientIp(ip): ClientIp, Json(body): Json<Logi
         Ok(([(header::SET_COOKIE, cookie)], axum::Json(json!({"email": email}))).into_response())
     })
     .await
+}
+
+// Logowanie Google: bez `GOOGLE_LOGIN=1` obie trasy odpowiadają 404.
+fn to_login(app: &App, reason: &str) -> Response {
+    let headers = [(header::LOCATION, format!("/login?google={reason}")), (header::SET_COOKIE, google::clear_cookie(&app.config))];
+    (StatusCode::SEE_OTHER, headers).into_response()
+}
+
+async fn google_start(State(app): Shared) -> Result<Response> {
+    let config = app.config.google.as_ref().ok_or_else(not_found)?;
+    let (url, cookie) = google::start(&app, config);
+    Ok((StatusCode::SEE_OTHER, [(header::LOCATION, url), (header::SET_COOKIE, cookie)]).into_response())
+}
+
+async fn google_callback(
+    State(app): Shared,
+    ClientIp(ip): ClientIp,
+    Query(query): Query<HashMap<String, String>>,
+    headers: HeaderMap,
+) -> Result<Response> {
+    if app.config.google.is_none() {
+        return Err(not_found());
+    }
+    let cookie = cookies(&headers);
+    blocking(move || {
+        let limit = format!("google:{ip}");
+        if app.limiter.count(&limit) >= session::MAX_FAILURES_PER_IP {
+            return Ok(to_login(&app, "blad"));
+        }
+        let email = match google::finish(&app, &query, &cookie) {
+            Ok(email) => email,
+            Err(reason) => {
+                app.limiter.fail(&limit);
+                crate::log!("google: odrzucono ({reason}, {ip})");
+                return Ok(to_login(&app, "blad"));
+            }
+        };
+        let Some(account) = app.users.get_active(&email)? else {
+            crate::log!("google: brak aktywnego konta {email} ({ip})");
+            return Ok(to_login(&app, "brak"));
+        };
+        let email = account["email"].as_str().unwrap_or(&email).to_string();
+        crate::log!("login google: {email} ({ip})");
+        // Strona zamiast 303: ciasteczko `Strict` nie poszłoby w przekierowaniu zaczętym u Google.
+        let page = "<!doctype html><html lang=\"pl\"><meta charset=\"utf-8\"><meta http-equiv=\"refresh\" content=\"0;url=/\">\
+                    <title>Logowanie</title><p>Zalogowano. <a href=\"/\">Przejdź do aplikacji</a>";
+        let mut response = ([(header::CONTENT_TYPE, "text/html; charset=utf-8")], page).into_response();
+        for cookie in [session::login_cookie(&app, &email), google::clear_cookie(&app.config)] {
+            response.headers_mut().append(header::SET_COOKIE, HeaderValue::from_str(&cookie).map_err(Error::internal)?);
+        }
+        Ok(response)
+    })
+    .await
+}
+
+// --- rozszerzenie przeglądarki ------------------------------------------------------
+async fn extension_page(State(app): Shared) -> Response {
+    file(&app, "rozszerzenie.html", "text/html; charset=utf-8").await
+}
+
+async fn extension_zip(State(app): Shared, User(_): User) -> Result<Response> {
+    let data = blocking(move || rozszerzenie::zip(&app.config.ext_dir, &app.config.app_url)).await?;
+    let headers = [
+        (header::CONTENT_TYPE, "application/zip"),
+        (header::CONTENT_DISPOSITION, "attachment; filename=\"vatra-ziher.zip\""),
+        (header::CACHE_CONTROL, "no-store"),
+    ];
+    Ok((headers, data).into_response())
+}
+
+// --- KSeF: bez `KSEF_API=1` odpowiada 404. Token widzi wszystkie faktury NIP-u, więc tylko administrator.
+async fn ksef_list(State(app): Shared, Admin(_): Admin, Query(query): Query<HashMap<String, String>>) -> Result<Response> {
+    let config = app.config.ksef.clone().ok_or_else(not_found)?;
+    let get = |name: &str| query.get(name).cloned().unwrap_or_default();
+    let (from, to) = (get("od"), get("do"));
+    blocking(move || Ok(axum::Json(ksef::faktury(app.net.as_ref(), &config, &from, &to)?).into_response())).await
 }
 
 fn logged_out(app: &App) -> Response {
@@ -511,6 +601,9 @@ fn check_document(body: &DocumentRequest) -> Result<()> {
         ("zaksiegowano", &d.zaksiegowano, 300),
         ("zawyzona", &d.zawyzona, 300),
         ("poz_bank", &d.poz_bank, 300),
+        ("lp", &d.lp, 20),
+        ("ziher_ksiazka", &d.ziher_ksiazka, 20),
+        ("ziher_wpis", &d.ziher_wpis, 20),
         ("ai_suggestion_id", &body.ai_suggestion_id, 64),
         ("categorization_id", &body.categorization_id, 64),
     ])?;
@@ -552,8 +645,15 @@ async fn documents(State(app): Shared, User(user): User, Json(body): Json<Docume
         context["filename"] = json!(filename);
         if app.users.get_active(&user)?.is_some_and(|a| a["collect"] == true) {
             let find = |id: &str| if id.is_empty() { None } else { app.ai.suggestion(&user, id) };
+            // Dane z ZiHeR nie trafiają do zbioru.
+            let mut labels = doc.clone();
+            if let Some(fields) = labels.as_object_mut() {
+                for key in ["lp", "ziher_ksiazka", "ziher_wpis"] {
+                    fields.shift_remove(key);
+                }
+            }
             let record = collect::Record {
-                doc: &doc,
+                doc: &labels,
                 has_attachment: body.has_attachment,
                 source: &body.source,
                 source_text: &body.source_text,
@@ -584,9 +684,11 @@ async fn documents(State(app): Shared, User(user): User, Json(body): Json<Docume
 }
 
 // --- AI -----------------------------------------------------------------------------
-async fn ai_status(State(app): Shared, _user: User) -> Reply {
+async fn ai_status(State(app): Shared, User(user): User) -> Reply {
+    let worker = app.clone();
+    let own = blocking(move || modele::for_invoices(&worker, &user)).await?;
     ok(json!({
-        "enabled": app.ai.enabled(),
+        "enabled": app.ai.enabled_for(own.as_ref()),
         "tasks": ai::TASKS.iter().map(|t| t.name).collect::<Vec<_>>(),
         "categorize": true,
         "min_confidence": app.ai.config.category_min_confidence,
@@ -637,10 +739,11 @@ async fn ai_invoice_number(State(app): Shared, User(user): User, request: Reques
             }
             _ => return Err(Error::user("Podaj plik PDF albo tekst faktury (dokładnie jedno z nich).")),
         };
-        let out = app.ai.run(&user, &ai::INVOICE_NUMBER, input, None, true)?;
+        let own = modele::for_invoices(&app, &user)?;
+        let out = app.ai.run(&user, own.as_ref(), &ai::INVOICE_NUMBER, input, None, true)?;
         let mut result = out.data;
         result["suggestion_id"] = json!(out.suggestion_id);
-        result["model"] = json!(app.ai.config.model);
+        result["model"] = json!(app.ai.model_name(own.as_ref()));
         crate::log!("ai invoice-number: {user}");
         ok(result)
     })
@@ -649,6 +752,124 @@ async fn ai_invoice_number(State(app): Shared, User(user): User, request: Reques
 
 async fn ai_categorize(State(app): Shared, User(user): User, Json(body): Json<categorize::Request>) -> Reply {
     blocking(move || ok(categorize::run(&app, &user, body)?)).await
+}
+
+#[derive(Deserialize)]
+struct ForwardIn {
+    model_id: String,
+    instrukcja: String,
+    tekst: String,
+}
+
+async fn ai_forward(State(app): Shared, User(user): User, Json(body): Json<ForwardIn>) -> Reply {
+    max_len(&[("model_id", &body.model_id, 64), ("instrukcja", &body.instrukcja, 20_000), ("tekst", &body.tekst, 200_000)])?;
+    if body.instrukcja.trim().is_empty() || body.tekst.trim().is_empty() {
+        return Err(Error::user("Podaj instrukcję i tekst."));
+    }
+    blocking(move || {
+        let own = modele::cloud(&app, &user, &body.model_id)?;
+        let text = app.ai.forward(&user, &own, &body.instrukcja, &body.tekst)?;
+        crate::log!("ai przekaz: {user}");
+        ok(json!({"tekst": text}))
+    })
+    .await
+}
+
+#[derive(Deserialize)]
+struct DescribeIn {
+    haslo: String,
+    kategoria: String,
+    #[serde(default)]
+    pozycje: Vec<String>,
+}
+
+async fn ai_describe(State(app): Shared, User(user): User, Json(body): Json<DescribeIn>) -> Reply {
+    max_len(&[("haslo", &body.haslo, 300), ("kategoria", &body.kategoria, 10)])?;
+    if body.pozycje.len() > ai::MAX_ITEMS {
+        return Err(Error::new(422, "Za dużo pozycji."));
+    }
+    for name in &body.pozycje {
+        max_len(&[("pozycje", name, ai::MAX_ITEM_NAME_CHARS)])?;
+    }
+    let (label, _, start) = service::CATEGORIES
+        .iter()
+        .find(|c| c.1 == body.kategoria)
+        .ok_or_else(|| Error::user("Nieznana kategoria."))?;
+    if body.haslo.trim().is_empty() {
+        return Err(Error::user("Wpisz hasło, z którego AI ma ułożyć opis."));
+    }
+    let mut text = format!(
+        "Kategoria: {label}\nPoczątek zdania: {start}\nHasło autora: {}",
+        util::squash_spaces(&body.haslo)
+    );
+    if !body.pozycje.is_empty() {
+        text.push_str("\nPozycje:");
+        for name in &body.pozycje {
+            text.push_str("\n- ");
+            text.push_str(&util::squash_spaces(name));
+        }
+    }
+    blocking(move || {
+        let own = match modele::for_descriptions(&app, &user)? {
+            Wybor::Wspolny => None,
+            Wybor::Wlasny(own) => Some(own),
+            Wybor::Lokalny => {
+                return Err(Error::new(409, "Do opisów wybrano model lokalny — wywołuje go przeglądarka."));
+            }
+        };
+        let out = app.ai.run(&user, own.as_ref(), &ai::OPIS, Input::Text(&text), None, false)?;
+        crate::log!("ai opis: {user}");
+        ok(out.data)
+    })
+    .await
+}
+
+async fn ai_describe_instruction(_user: User) -> Reply {
+    ok(json!({"instrukcja": ai::with_schema(&ai::OPIS)}))
+}
+
+// --- własne modele i drużyna ----------------------------------------------------------
+async fn get_models(State(app): Shared, User(user): User) -> Reply {
+    blocking(move || ok(modele::list(&app, &user)?)).await
+}
+
+async fn add_model(State(app): Shared, User(user): User, Json(body): Json<ModelIn>) -> Reply {
+    blocking(move || {
+        let model = modele::save(&app, &user, None, &body)?;
+        crate::log!("model add: {user}");
+        ok(model)
+    })
+    .await
+}
+
+async fn update_model(State(app): Shared, User(user): User, Path(id): Path<String>, Json(body): Json<ModelIn>) -> Reply {
+    blocking(move || {
+        let model = modele::save(&app, &user, Some(&id), &body)?;
+        crate::log!("model update: {user}");
+        ok(model)
+    })
+    .await
+}
+
+async fn remove_model(State(app): Shared, User(user): User, Path(id): Path<String>) -> Reply {
+    blocking(move || {
+        modele::remove(&app, &user, &id)?;
+        crate::log!("model remove: {user}");
+        ok(json!({"ok": true}))
+    })
+    .await
+}
+
+async fn set_model_tasks(State(app): Shared, User(user): User, Json(body): Json<ZadaniaIn>) -> Reply {
+    blocking(move || ok(modele::set_tasks(&app, &user, body)?)).await
+}
+
+async fn get_team(State(app): Shared, User(user): User) -> Reply {
+    blocking(move || ok(druzyna::get(&app, &user)?)).await
+}
+
+async fn put_team(State(app): Shared, User(user): User, Json(body): Json<DruzynaIn>) -> Reply {
+    blocking(move || ok(druzyna::put(&app, &user, body)?)).await
 }
 
 // --- baza faktur i ustawienia -------------------------------------------------------
@@ -808,8 +1029,14 @@ async fn security_headers(State(app): Shared, request: Request, next: Next) -> R
     let mut response = next.run(request).await;
     // Turnstile ładuje skrypt i ramkę z challenges.cloudflare.com — tylko gdy captcha jest włączona.
     let captcha = if app.config.captcha_enabled() { " https://challenges.cloudflare.com" } else { "" };
+    // Tylko strona `/`: przeglądarka sama woła modele lokalne użytkownika.
+    let connect = response
+        .extensions()
+        .get::<ConnectOrigins>()
+        .map(|o| format!("connect-src {}; ", std::iter::once("'self'").chain(o.0.iter().map(String::as_str)).collect::<Vec<_>>().join(" ")))
+        .unwrap_or_default();
     let csp = format!(
-        "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'{captcha}; worker-src 'self' blob:; \
+        "default-src 'self'; {connect}script-src 'self' 'wasm-unsafe-eval'{captcha}; worker-src 'self' blob:; \
          img-src 'self' data: blob:; frame-src 'self' blob:{captcha}; \
          object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'"
     );
@@ -830,13 +1057,17 @@ async fn security_headers(State(app): Shared, request: Request, next: Next) -> R
 }
 
 pub fn router(app: Arc<App>) -> Router {
-    let not_found = || async { Error::new(404, "Not Found") };
     Router::new()
         .route("/", get(index))
         .route("/login", get(login_page))
         .route("/icon.png", get(icon))
         .route("/healthz", get(|| async { axum::Json(json!({"ok": true})) }))
+        .route("/rozszerzenie", get(extension_page))
+        .route("/rozszerzenie.zip", get(extension_zip))
+        .route("/api/ksef/faktury", get(ksef_list))
         .route("/auth/config", get(auth_config))
+        .route("/auth/google", get(google_start))
+        .route("/auth/google/callback", get(google_callback))
         .route("/auth/login", post(login))
         .route("/auth/logout", post(logout))
         .route("/auth/register", post(register))
@@ -863,6 +1094,13 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/ai/status", get(ai_status))
         .route("/api/ai/invoice-number", post(ai_invoice_number).layer(DefaultBodyLimit::max(27 * MIB)))
         .route("/api/ai/categorize", post(ai_categorize).layer(DefaultBodyLimit::max(36 * MIB)))
+        .route("/api/ai/przekaz", post(ai_forward).layer(DefaultBodyLimit::max(4 * MIB)))
+        .route("/api/ai/opis", post(ai_describe))
+        .route("/api/ai/opis/instrukcja", get(ai_describe_instruction))
+        .route("/api/modele", get(get_models).post(add_model))
+        .route("/api/modele/zadania", put(set_model_tasks))
+        .route("/api/modele/{id}", put(update_model).delete(remove_model))
+        .route("/api/druzyna", get(get_team).put(put_team))
         .route("/api/invoices", get(search_invoices))
         .route("/api/invoices/sync", post(sync_invoices))
         .route("/api/settings", get(get_settings).put(put_settings))
@@ -871,7 +1109,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/history/{id}", delete(delete_history_entry))
         .route("/api/stats", get(get_stats))
         .nest_service("/static", ServeDir::new(&app.config.web_dir))
-        .fallback(not_found)
+        .fallback(|| async { not_found() })
         .layer(middleware::from_fn_with_state(app.clone(), security_headers))
         .with_state(app)
 }

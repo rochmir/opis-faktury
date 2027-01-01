@@ -1,0 +1,2 @@
+# Wzorce z danych zapisanych przez wersję w Pythonie muszą zostać bajt w bajt
+server/tests/fixtures/** -text

@@ -86,6 +86,13 @@ pub struct DocumentIn {
     pub zawyzona: String,
     #[serde(default = "nie_dotyczy")]
     pub poz_bank: String,
+    /// Powiązanie z wpisem ZiHeR: tylko historia (nie PDF i nie zbiór danych).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub lp: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub ziher_ksiazka: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub ziher_wpis: String,
 }
 
 /// Czy pole opcjonalne ma wartość inną niż pusta / „nie dotyczy”.

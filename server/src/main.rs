@@ -95,6 +95,7 @@ fn users_cli(config: &Config, args: &[&str]) -> Result<()> {
     Ok(())
 }
 
+#[cfg(unix)]
 async fn shutdown() {
     use tokio::signal::unix::{SignalKind, signal};
     let mut term = signal(SignalKind::terminate()).expect("SIGTERM");
@@ -102,6 +103,11 @@ async fn shutdown() {
         _ = term.recv() => {}
         _ = tokio::signal::ctrl_c() => {}
     }
+}
+
+#[cfg(not(unix))]
+async fn shutdown() {
+    let _ = tokio::signal::ctrl_c().await;
 }
 
 async fn serve(config: Config) -> Result<()> {

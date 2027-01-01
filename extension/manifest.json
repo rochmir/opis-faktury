@@ -1,0 +1,31 @@
+{
+  "manifest_version": 3,
+  "name": "VATra dla ZiHeR",
+  "version": "1.0.0",
+  "description": "Łączy ZiHeR z aplikacją VATra w przeglądarce i upraszcza pracę z książkami.",
+  "minimum_chrome_version": "121",
+  "icons": { "128": "ikona.png" },
+  "permissions": ["storage"],
+  "host_permissions": ["https://ziher.zhr.pl/*"],
+  "background": { "service_worker": "tlo.js", "scripts": ["tlo.js"] },
+  "content_scripts": [
+    {
+      "matches": ["https://ziher.zhr.pl/*"],
+      "js": ["ziher-dane.js", "ziher.js"],
+      "css": ["ziher.css"],
+      "run_at": "document_start"
+    },
+    {
+      "matches": ["__APP__/*"],
+      "js": ["most.js"],
+      "run_at": "document_start"
+    }
+  ],
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "ziher@opisfv",
+      "strict_min_version": "140.0",
+      "data_collection_permissions": { "required": ["none"] }
+    }
+  }
+}

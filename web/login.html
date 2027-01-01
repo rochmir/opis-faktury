@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Logowanie — Opis FV</title>
+  <title>Logowanie — VATra</title>
   <link rel="icon" href="/icon.png">
   <link rel="stylesheet" href="/static/style.css?v=14">
   <script src="/static/theme.js?v=14"></script>
@@ -12,7 +12,7 @@
   <div class="login-wrap">
     <div class="card login-card">
       <img src="/icon.png" alt="">
-      <h1>Opis FV</h1>
+      <h1>VATra</h1>
 
       <div class="login-tabs" role="tablist">
         <button type="button" data-view="login" class="active">Logowanie</button>
@@ -26,6 +26,7 @@
         <label for="password">Hasło</label>
         <input id="password" name="password" type="password" autocomplete="current-password" required>
         <button class="primary" type="submit">Zaloguj</button>
+        <a class="button" id="btn-google" href="/auth/google" hidden>Zaloguj przez Google</a>
       </form>
 
       <form id="register-form" data-view="register" hidden>

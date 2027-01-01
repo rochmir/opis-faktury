@@ -5,3 +5,6 @@ web/pkg
 .git
 **/.env
 data
+extension/testy
+web/testy
+docs

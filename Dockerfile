@@ -19,10 +19,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
 WORKDIR /srv
 COPY --from=build /src/target/release/opis-server /usr/local/bin/
 COPY web ./web
+COPY extension ./extension
 COPY --from=vendor /web/vendor ./web/vendor
 COPY --from=build /pkg ./web/pkg
 USER appuser
-ENV DATA_DIR=/data WEB_DIR=/srv/web
+ENV DATA_DIR=/data WEB_DIR=/srv/web EXT_DIR=/srv/extension
 VOLUME ["/data"]
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s CMD curl -fsS http://127.0.0.1:8000/healthz || exit 1

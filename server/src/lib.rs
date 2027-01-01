@@ -1,4 +1,4 @@
-//! Serwer „Generatora Opisu Faktury” — port `legacy/app` bez obróbki zdjęć i PDF-ów
+//! Serwer aplikacji VATra — port `legacy/app` bez obróbki zdjęć i PDF-ów
 //! (to robi przeglądarka). Dane w `DATA_DIR` są w tym samym formacie co w wersji pythonowej.
 
 pub mod ai;
@@ -7,16 +7,21 @@ pub mod categorize;
 pub mod catmemory;
 pub mod collect;
 pub mod config;
+pub mod druzyna;
 pub mod error;
+pub mod google;
 pub mod http;
+pub mod ksef;
+pub mod modele;
 pub mod net;
 pub mod profiles;
+pub mod rozszerzenie;
 pub mod service;
 pub mod session;
 pub mod users;
 pub mod util;
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::sync::atomic::AtomicUsize;
 
 pub use config::Config;
@@ -33,6 +38,8 @@ pub struct App {
     pub ai: ai::Ai,
     pub limiter: session::RateLimiter,
     pub secret: String,
+    /// Chroni odczyt-zmianę-zapis `modele.json` i `druzyna.json`.
+    pub files: Mutex<()>,
     /// Liczba zadań w tle (nauka pamięci kategorii), które jeszcze trwają.
     pub background: AtomicUsize,
 }
@@ -55,6 +62,7 @@ impl App {
             memory,
             ai,
             limiter: Default::default(),
+            files: Default::default(),
             secret,
             background: AtomicUsize::new(0),
             net,

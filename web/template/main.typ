@@ -206,5 +206,5 @@
 )
 
 #v(1fr)
-#align(center, text(size: scriptsize, fill: rgb(128, 128, 128, 190))[Opisane przy pomocy Generatora Opisu FV V ŚDH "Patria" by Roch Rupar])
+#align(center, text(size: scriptsize, fill: rgb(128, 128, 128, 190))[Opisane w aplikacji VATra, V ŚDH "Patria" by Roch Rupar])
 #v(8 * tp)

@@ -10,7 +10,7 @@ use axum::Router;
 use axum::body::Body;
 use axum::extract::ConnectInfo;
 use axum::http::{HeaderMap, Request};
-use opis_server::net::Net;
+use opis_server::net::{Net, NetError};
 use opis_server::{App, Config, http};
 use serde_json::{Value, json};
 use tower::ServiceExt;
@@ -19,34 +19,55 @@ pub const PW: &str = "haslo-do-testow-1";
 pub const ADMIN: &str = "szef@example.com";
 pub const USER: &str = "druh@example.com";
 
+/// Wywołanie dostawcy z własnym kluczem użytkownika.
+#[derive(Clone)]
+pub struct Post {
+    pub url: String,
+    pub headers: Vec<(String, String)>,
+    pub body: Value,
+}
+
 /// Sieć w pamięci: Gemini odpowiada wg zadania, arkusz i captcha wg pól.
 pub struct FakeNet {
     pub calls: Mutex<Vec<(String, Value)>>,
+    pub posts: Mutex<Vec<Post>>,
+    /// Odpowiedź `post_json`.
+    pub post_reply: Mutex<Result<Value, NetError>>,
     pub keys: Mutex<Vec<String>>,
     pub extract: Mutex<Value>,
     pub assign: Mutex<Value>,
     pub number: Mutex<Value>,
+    pub opis: Mutex<Value>,
     /// Surowa odpowiedź zamiast powyższych.
     pub raw: Mutex<Option<Value>>,
     pub fail: Mutex<bool>,
     pub sheet: Mutex<Vec<u8>>,
     pub fetched: Mutex<Vec<String>>,
     pub captcha_tokens: Mutex<Vec<String>>,
+    /// Odpowiedzi `get`, `post_form` i `post_json` wg końcówki adresu (bez parametrów).
+    pub trasy: Mutex<Vec<(&'static str, Value)>>,
+    /// Zapytania `get` i `post_form`: adres, nagłówki albo pola.
+    pub wolania: Mutex<Vec<(String, Vec<(String, String)>)>>,
 }
 
 impl Default for FakeNet {
     fn default() -> Self {
         FakeNet {
             calls: Default::default(),
+            posts: Default::default(),
+            post_reply: Mutex::new(Err(NetError::Polaczenie)),
             keys: Default::default(),
             extract: Mutex::new(json!({"items": [], "total": ""})),
             assign: Mutex::new(json!({"assignments": []})),
             number: Mutex::new(json!({"invoice_number": "", "document_type": "inny", "confidence": 0.0})),
+            opis: Mutex::new(json!({"propozycje": []})),
             raw: Default::default(),
             fail: Default::default(),
             sheet: Default::default(),
             fetched: Default::default(),
             captcha_tokens: Default::default(),
+            trasy: Default::default(),
+            wolania: Default::default(),
         }
     }
 }
@@ -59,7 +80,16 @@ pub fn instruction(body: &Value) -> &str {
     body["systemInstruction"]["parts"][0]["text"].as_str().unwrap_or("")
 }
 
+fn pary(list: &[(&str, &str)]) -> Vec<(String, String)> {
+    list.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect()
+}
+
 impl FakeNet {
+    fn trasa(&self, url: &str) -> Option<Value> {
+        let path = url.split('?').next().unwrap();
+        self.trasy.lock().unwrap().iter().find(|t| path.ends_with(t.0)).map(|t| t.1.clone())
+    }
+
     /// Wywołania generateContent poza odczytem numeru.
     pub fn item_calls(&self) -> Vec<Value> {
         self.calls
@@ -96,10 +126,35 @@ impl Net for FakeNet {
             &self.number
         } else if text.starts_with("Wypisz") {
             &self.extract
+        } else if text.starts_with("Zaproponuj") {
+            &self.opis
         } else {
             &self.assign
         };
         Ok(reply(&field.lock().unwrap()))
+    }
+
+    fn post_json(&self, url: &str, headers: &[(&str, &str)], body: &Value) -> Result<Value, NetError> {
+        let headers = headers.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
+        self.posts.lock().unwrap().push(Post { url: url.into(), headers, body: body.clone() });
+        if let Some(reply) = self.trasa(url) {
+            return Ok(reply);
+        }
+        match &*self.post_reply.lock().unwrap() {
+            Ok(value) => Ok(value.clone()),
+            Err(NetError::Status(code)) => Err(NetError::Status(*code)),
+            Err(NetError::Polaczenie) => Err(NetError::Polaczenie),
+        }
+    }
+
+    fn get(&self, url: &str, headers: &[(&str, &str)]) -> Result<Vec<u8>, NetError> {
+        self.wolania.lock().unwrap().push((url.into(), pary(headers)));
+        self.trasa(url).map(|v| v.to_string().into_bytes()).ok_or(NetError::Status(404))
+    }
+
+    fn post_form(&self, url: &str, fields: &[(&str, &str)]) -> Result<Value, NetError> {
+        self.wolania.lock().unwrap().push((url.into(), pary(fields)));
+        self.trasa(url).ok_or(NetError::Status(400))
     }
 
     fn siteverify(&self, _secret: &str, token: &str, _ip: &str) -> Result<Value, String> {

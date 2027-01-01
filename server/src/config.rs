@@ -33,6 +33,8 @@ pub struct Config {
     pub cookie_secure: bool,
     pub app_url: String,
     pub secret_key: String,
+    /// `KLUCZ_SZYFROWANIA`: klucz główny do kluczy API użytkowników.
+    pub encryption_key: Option<[u8; 32]>,
     pub session_hours: i64,
     pub allowed_domains: Vec<String>,
     pub turnstile_site_key: String,
@@ -43,6 +45,12 @@ pub struct Config {
     /// `*` w `FORWARDED_ALLOW_IPS`.
     pub trust_all_proxies: bool,
     pub ai: AiConfig,
+    /// Katalog z plikami rozszerzenia przeglądarki.
+    pub ext_dir: PathBuf,
+    /// Brak = logowanie Google wyłączone.
+    pub google: Option<GoogleConfig>,
+    /// Brak = pobieranie faktur z KSeF wyłączone.
+    pub ksef: Option<KsefConfig>,
 }
 
 /// Lista sieci lub pojedynczych adresów po przecinku.
@@ -67,11 +75,39 @@ pub fn parse_domains(raw: &str) -> Vec<String> {
         .collect()
 }
 
+/// Dokładnie 64 znaki hex.
+fn parse_key(raw: &str) -> Option<[u8; 32]> {
+    if raw.len() != 64 || !raw.bytes().all(|b| b.is_ascii_hexdigit()) {
+        if !raw.is_empty() {
+            crate::log!("KLUCZ_SZYFROWANIA musi mieć 64 znaki hex — zapisywanie kluczy API wyłączone.");
+        }
+        return None;
+    }
+    let mut key = [0u8; 32];
+    for (i, byte) in key.iter_mut().enumerate() {
+        *byte = u8::from_str_radix(&raw[2 * i..2 * i + 2], 16).ok()?;
+    }
+    Some(key)
+}
+
 pub fn confidence(raw: &str, default: f64) -> f64 {
     match raw.trim().parse::<f64>() {
         Ok(v) if !v.is_nan() => v.clamp(0.0, 1.0),
         _ => default,
     }
+}
+
+#[derive(Clone, Debug)]
+pub struct GoogleConfig {
+    pub client_id: String,
+    pub client_secret: String,
+}
+
+#[derive(Clone, Debug)]
+pub struct KsefConfig {
+    pub adres: &'static str,
+    pub nip: String,
+    pub token: String,
 }
 
 impl Config {
@@ -86,6 +122,15 @@ impl Config {
             if v.is_empty() { default.to_string() } else { v }
         };
         let defaults = AiConfig::default();
+        // Włączone dopiero, gdy jest i przełącznik, i komplet danych.
+        let on = |switch: &str, needed: &[&str]| {
+            let wanted = get(switch) == "1";
+            let complete = needed.iter().all(|name| !get(name).is_empty());
+            if wanted && !complete {
+                crate::log!("{switch}=1, ale brakuje któregoś z: {} — funkcja wyłączona.", needed.join(", "));
+            }
+            wanted && complete
+        };
         let forwarded = var("FORWARDED_ALLOW_IPS").unwrap_or_else(|| "127.0.0.1".into());
         Config {
             data_dir: or("DATA_DIR", "/data").into(),
@@ -93,6 +138,7 @@ impl Config {
             cookie_secure: !["0", "false", "no"].contains(&var("COOKIE_SECURE").unwrap_or_else(|| "1".into()).as_str()),
             app_url: get("APP_URL").trim_end_matches('/').to_string(),
             secret_key: get("SECRET_KEY"),
+            encryption_key: parse_key(&get("KLUCZ_SZYFROWANIA")),
             session_hours: or("SESSION_HOURS", "12").parse().unwrap_or(12),
             allowed_domains: parse_domains(&var("ALLOWED_EMAIL_DOMAIN").unwrap_or_else(|| "zhr.pl".into())),
             turnstile_site_key: get("TURNSTILE_SITE_KEY"),
@@ -100,6 +146,14 @@ impl Config {
             captcha_exempt: parse_networks(&var("CAPTCHA_EXEMPT_NETWORKS").unwrap_or_else(|| "10.0.0.0/8".into())),
             trusted_proxies: parse_networks(&forwarded),
             trust_all_proxies: forwarded.split(',').any(|s| s.trim() == "*"),
+            ext_dir: or("EXT_DIR", "extension").into(),
+            google: on("GOOGLE_LOGIN", &["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "APP_URL"])
+                .then(|| GoogleConfig { client_id: get("GOOGLE_CLIENT_ID"), client_secret: get("GOOGLE_CLIENT_SECRET") }),
+            ksef: on("KSEF_API", &["KSEF_NIP", "KSEF_TOKEN"]).then(|| KsefConfig {
+                adres: if get("KSEF_SRODOWISKO") == "prod" { crate::ksef::PROD } else { crate::ksef::TEST },
+                nip: get("KSEF_NIP"),
+                token: get("KSEF_TOKEN"),
+            }),
             ai: AiConfig {
                 key: get("GEMINI_API_KEY"),
                 model: or("GEMINI_MODEL", &defaults.model),

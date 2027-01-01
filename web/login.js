@@ -103,7 +103,22 @@ $("reset-form").addEventListener("submit", (ev) => submit(ev, "/auth/reset-reque
   setMsg("Jeśli konto istnieje, administrator dostał prośbę o nowe hasło.", "ok");
 }));
 
+// „Opisz FV” z ZiHeR: dane są po „#”. Zapamiętaj je do zalogowania.
+if (location.hash.startsWith("#ziher=")) {
+  try { sessionStorage.setItem("ziher", location.hash.slice(7)); } catch (e) { /* ignoruj */ }
+  history.replaceState(null, "", location.pathname);
+}
+
+const GOOGLE_MSG = {
+  brak: "To konto Google nie ma dostępu. Załóż konto albo poczekaj na akceptację administratora.",
+  blad: "Logowanie przez Google nie udało się. Spróbuj ponownie albo użyj hasła.",
+};
+
 (async function init() {
+  const google = GOOGLE_MSG[new URLSearchParams(location.search).get("google")];
+  if (google) setMsg(google);
+  // Przejście z innej strony nie wysyła ciasteczka sesji (SameSite=Strict), a zapytanie stąd już tak.
+  else if (await fetch("/auth/me").then((r) => r.ok, () => false)) { location.replace("/"); return; }
   try {
     Object.assign(cfg, await (await fetch("/auth/config")).json());
   } catch (e) { /* bez konfiguracji: brak captchy i sprawdzania domeny po stronie przeglądarki */ }
@@ -111,5 +126,6 @@ $("reset-form").addEventListener("submit", (ev) => submit(ev, "/auth/reset-reque
   if (cfg.domains.length) {
     $("r-email").placeholder = "…@" + cfg.domains[0];
   }
+  $("btn-google").hidden = !cfg.google;
   loadCaptcha();
 })();

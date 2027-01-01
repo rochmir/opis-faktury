@@ -73,7 +73,7 @@ class TemplateTest(unittest.TestCase):
         text, _ = render(optional_blocks=ALL)
         for present in ("pieczęć jednostki", "Opis faktury i podpis osoby dokonującej opisu",
                         "Zatwierdzono pod względem formalnym", "komendanta [HAL/HAZ]",
-                        'Opisane przy pomocy Generatora Opisu FV V ŚDH "Patria" by Roch Rupar'):
+                        'Opisane w aplikacji VATra, V ŚDH "Patria" by Roch Rupar'):
             self.assertIn(present, text)
         for absent in ("(np. -", "Artykuły", "KSEF", "faktury elektronicznej"):
             self.assertNotIn(absent, text)

@@ -1,0 +1,49 @@
+:root{--bg:#f4f5f7;--fg:#202124;--muted:#5f6368;--card:#fff;--line:#dadce0;--soft:#f8f9fa;--accent:#1a73e8}
+@media (prefers-color-scheme:dark){:root{--bg:#121212;--fg:#e0e0e0;--muted:#aaa;--card:#1e1e1e;--line:#3a3a3a;--soft:#262626;--accent:#8ab4f8}}
+body{background:var(--bg)!important;color:var(--fg)!important;font-family:system-ui,'Segoe UI',Roboto,Arial,sans-serif!important}
+h1,h2,h3{color:var(--fg)!important;font-weight:500!important}
+label{color:var(--muted)!important;font-weight:500!important}
+.navbar-default{background:var(--card)!important;border:0!important;border-bottom:1px solid var(--line)!important}
+.navbar-brand,.navbar-nav>li>a{color:var(--muted)!important}
+.navbar-nav>li.active>a{color:var(--accent)!important;background:transparent!important;font-weight:600}
+.well,table.table{background:var(--card)!important;border:1px solid var(--line)!important;box-shadow:none!important}
+.well{border-radius:8px!important}
+.form-control{border-radius:6px!important;border-color:var(--line)!important;background:var(--card)!important;color:var(--fg)!important;box-shadow:none!important}
+.form-control:focus{border-color:var(--accent)!important}
+.btn{border-radius:6px!important;border:0!important}
+.btn-success{background:#188038!important;color:#fff!important}.btn-primary{background:#1a73e8!important;color:#fff!important}
+.btn-warning{background:#f9ab00!important;color:#202124!important}.btn-info{background:#12b5cb!important;color:#fff!important}
+.btn-danger{background:#d93025!important;color:#fff!important}.btn-default{background:var(--soft)!important;color:var(--accent)!important}
+select,select[disabled],.form-control[disabled]{background:var(--card)!important;color:var(--fg)!important;border:1px solid var(--line)!important;border-radius:6px;opacity:1!important}
+/* strona na całą szerokość okna zamiast sztywnych 1400 px */
+body>.container{width:auto!important;max-width:none!important;padding:0 16px!important}
+/* zwarta tabela: mniejsza czcionka i odstępy, liczby w jednej linii, szersza kolumna opisu */
+table.table{font-size:12px;margin-top:8px!important;border-radius:6px}
+table.table td,table.table th{border-color:var(--line)!important;color:var(--fg)!important;background:transparent!important;padding:3px 5px!important;vertical-align:top!important}
+table.table td small,table.table th small{font-size:inherit}
+table.table thead th{font-size:11px;line-height:1.2;vertical-align:bottom!important}
+table.table tbody td.text-right,table.table tfoot td.text-right{white-space:nowrap}
+table.table tbody td:nth-child(2){white-space:nowrap}
+table.table tbody td:nth-child(3){min-width:240px;max-width:360px}
+table.table thead tr,table.table tfoot tr{background:var(--soft)!important}
+table.table tbody tr:hover{background:var(--soft)!important}
+/* panel API: zwarta karta w rogu, domyślnie zwinięta */
+#zp{position:fixed;right:16px;bottom:16px;z-index:9999;width:360px;background:var(--card);border:1px solid var(--line);border-radius:10px;font-size:12px;color:var(--fg);box-shadow:0 2px 10px rgba(0,0,0,.25)}
+#zp .zh{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;cursor:pointer;font-weight:600}
+#zp .zh span{color:var(--muted);font-weight:400}
+#zp .zbody{padding:0 12px 10px;border-top:1px solid var(--line)}
+#zp .zrow{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 8px}
+#zp .zb{display:inline-block;padding:4px 10px;border-radius:6px;border:1px solid var(--line);background:var(--soft);color:var(--fg);font-size:12px;line-height:1.4;cursor:pointer;margin:0;font-weight:500}
+#zp .zb:hover:not([disabled]){border-color:var(--accent)}
+#zp .zb[disabled]{opacity:.45;cursor:default}
+#zp .zb.p{background:#1a73e8;border-color:#1a73e8;color:#fff}
+#zp .zb.d{background:#d93025;border-color:#d93025;color:#fff}
+#zp .zb.s{background:#188038;border-color:#188038;color:#fff}
+#zp label.zc{display:flex;align-items:center;gap:6px;font-weight:400!important;color:var(--muted)!important;margin:0!important;font-size:12px!important}
+#zp .zs{margin-top:6px;font-weight:600}
+#zp pre{max-height:140px;overflow:auto;font-size:11px;margin:8px 0 0;padding:6px 8px;white-space:pre-wrap;background:var(--soft);color:var(--fg);border:0;border-radius:6px}
+#zp pre:empty{display:none}
+/* dodatki rozszerzenia */
+.opisfv-opisz{display:block;white-space:nowrap;margin-top:2px}
+.opisfv-podpowiedz{display:block;margin-top:6px;color:var(--muted);font-size:12px}
+#zp input[type=file]{display:none}

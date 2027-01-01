@@ -1,0 +1,53 @@
+# VATra
+
+Opisywanie faktur i paragonów oraz prowadzenie książek w ZiHeR dla jednostek harcerskich.
+
+- **Opis faktury**: formularz → PDF z opisem. Faktura drukuje się w odcieniach szarości, a numer pozycji z ZiHeR jest czerwony w prawym górnym rogu pierwszej strony.
+- **ZiHeR**: własne rozszerzenie przeglądarki, przycisk „Opisz FV” przy wydatku, powrót do książki po zapisie.
+- **Wyciągi PKO (PDF)**: porównanie z książką ZiHeR, propozycje „było / jest / dlaczego” zatwierdzane pojedynczo lub grupami.
+- **AI**: wspólny klucz do podstawowych funkcji albo własne modele użytkownika (Gemini, OpenAI, Anthropic, Mistral, OpenRouter, lokalny).
+
+## Uruchomienie
+
+```sh
+cp .env.example .env     # uzupełnij APP_URL, ADMIN_EMAIL, ADMIN_PASSWORD, KLUCZ_SZYFROWANIA
+docker build -t vatra .
+docker run -d --name vatra --env-file .env -e TZ=Europe/Warsaw -p 127.0.0.1:8000:8000 -v vatra-dane:/data vatra
+```
+
+Przed aplikacją postaw proxy z HTTPS. Wszystkie zmienne są opisane w [.env.example](.env.example). Dane są w `/data`; rób ich kopię, a `KLUCZ_SZYFROWANIA` trzymaj osobno.
+
+Konta z linii poleceń: `docker exec -it vatra opis-server users --help`.
+
+## Rozszerzenie
+
+Zalogowany użytkownik pobiera je ze strony `/rozszerzenie`, razem z instrukcją instalacji. Serwer wpisuje do paczki adres z `APP_URL`, więc po jego zmianie trzeba pobrać rozszerzenie ponownie.
+
+- Chrome i Edge: instalacja z rozpakowanego katalogu w trybie dewelopera, bez automatycznych aktualizacji.
+- Firefox: do zamknięcia przeglądarki albo na stałe po podpisaniu paczki w Mozilli.
+- Stary skrypt w Tampermonkey trzeba wyłączyć, inaczej przyciski pojawią się dwa razy.
+
+## Co dzieje się z danymi
+
+| Dane | Gdzie |
+|---|---|
+| Hasło i sesja ZiHeR | zostają w karcie ZiHeR; aplikacja ich nie widzi |
+| Książka ZiHeR i wyciągi | tylko w przeglądarce, nie trafiają na serwer |
+| Wyciąg wysyłany do AI | tylko po podglądzie i zgodzie, tylko do własnego modelu. Model w chmurze dostaje go przez serwer, który treści nie zapisuje; model lokalny wprost z przeglądarki |
+| Ukrywanie danych | opcja każdego modelu, działa **tylko dla wyciągów**: przechodzą znane słowa, reszta jest zastępowana |
+| Faktury i hasła do opisu | bez ukrywania danych; idą do wspólnego klucza albo wybranego modelu |
+| Własne klucze API | na koncie, zaszyfrowane AES-256-GCM kluczem `KLUCZ_SZYFROWANIA` |
+
+## Praca nad kodem
+
+Potrzebne: Rust, `wasm-pack`, Node 24.
+
+```sh
+sh web/vendor.sh                                                            # biblioteki przeglądarki
+wasm-pack build core --target web --out-dir ../web/pkg -- --features wasm   # logika w WASM
+cargo test --workspace                                                      # serwer i logika
+node --test web/testy/*.test.mjs                                            # moduły wyciągów i PDF
+NODE_PATH=<katalog>/node_modules node extension/testy/uruchom.mjs           # rozszerzenie (wymaga playwright)
+```
+
+`core/` logika (Rust, także WASM) · `server/` serwer (axum) · `web/` strona bez bundlera · `extension/` rozszerzenie · `legacy/` dawna wersja w Pythonie, tylko do porównań.
