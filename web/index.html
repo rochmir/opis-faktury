@@ -5,246 +5,217 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>VATra</title>
   <link rel="icon" href="/icon.png">
-  <link rel="stylesheet" href="/static/style.css?v=21">
-  <script src="/static/theme.js?v=21"></script>
+  <link rel="stylesheet" href="/static/style.css?v=22">
+  <script src="/static/theme.js?v=22"></script>
 </head>
-<body>
+<body class="aplikacja">
+<header class="pasek">
+  <img class="logo" src="/icon.png" alt="" width="28" height="28">
+  <h1>VATra</h1>
+  <nav aria-label="Główne">
+    <button type="button" id="btn-wyciagi">Wyciągi</button>
+    <button type="button" id="btn-history">Historia</button>
+    <button type="button" id="btn-admin" hidden>Admin <span class="badge" id="admin-badge" hidden></span></button>
+    <button type="button" id="btn-settings">Ustawienia</button>
+  </nav>
+</header>
 <div class="layout">
   <!-- ===== Formularz ===== -->
   <main class="form-col">
-    <header class="top">
-      <div class="title-row">
-        <button class="icon" id="btn-settings" title="Moje ustawienia" aria-label="Moje ustawienia">⚙</button>
-        <img class="logo" src="/icon.png" alt="" width="32" height="32">
-        <h1>VATra</h1>
-      </div>
-      <div class="toolbar">
-        <span class="user muted" id="user-email"></span>
-        <span class="grow"></span>
-        <button id="btn-admin" hidden>Panel admina <span class="badge" id="admin-badge" hidden></span></button>
-        <button id="btn-wyciagi">Wyciągi</button>
-        <button id="btn-history">Historia</button>
-        <button id="btn-account">Moje konto</button>
-        <button id="btn-logout">Wyloguj</button>
-      </div>
-    </header>
-
-    <section class="card">
-      <h2>0. Odbiorca</h2>
-      <input id="unit" list="units-list" autocomplete="off" aria-label="Odbiorca" placeholder="Dla Harcerzy z X DH">
-      <datalist id="units-list"></datalist>
-    </section>
-
-    <section class="card">
-      <h2>1. Plik faktury i baza</h2>
-      <div class="row">
-        <button id="btn-pick">Wybierz plik</button>
-        <button id="btn-clear">Wyczyść</button>
-        <span class="muted grow" id="file-label">PDF albo zdjęcia paragonu (możesz też upuścić je na podgląd)</span>
+    <section class="blok" aria-label="Dokument">
+      <div class="row wrap">
+        <button type="button" id="btn-pick">Wybierz plik</button>
+        <button type="button" id="btn-categorize" title="Odczytuje pozycje, kategorie i numer dokumentu" hidden>Odczytaj z AI</button>
+        <span class="plik grow" id="file-label" hidden></span>
+        <button type="button" class="cichy" id="btn-clear" hidden>Zacznij od nowa</button>
         <input type="file" id="file-input" accept="application/pdf,.pdf,image/*" multiple hidden>
       </div>
-      <p class="muted" id="receipt-label" hidden></p>
+      <p class="muted small" id="receipt-label" hidden></p>
       <div class="receipt-list" id="receipt-list" hidden></div>
-      <div class="row">
-        <label for="search">Szukaj w bazie:</label>
-        <div class="suggest grow">
+      <div class="buyer-check" id="buyer-check" role="status" aria-live="polite"></div>
+      <div class="pola pola-dokument">
+        <label class="pole">Numer faktury<input id="invoice-number" autocomplete="off"></label>
+        <label class="pole pole-lp" title="Czerwony numer w prawym górnym rogu wydruku">L.p. w ZiHeR<input id="lp" class="lp" maxlength="12" autocomplete="off"></label>
+        <label class="pole pole-cale">Odbiorca<input id="unit" list="units-list" autocomplete="off" placeholder="Dla Harcerzy z X DH"></label>
+        <datalist id="units-list"></datalist>
+        <div class="pole pole-cale suggest" id="baza" hidden>
+          <label for="search">Znajdź w arkuszu</label>
           <input id="search" autocomplete="off" placeholder="min. 3 znaki numeru faktury">
           <ul id="search-list" hidden></ul>
         </div>
-        <button id="btn-open-link">Otwórz</button>
-      </div>
-      <div class="row">
-        <label for="invoice-number">Numer faktury:</label>
-        <input id="invoice-number" class="grow" autocomplete="off">
-        <label for="lp" title="Czerwony numer w prawym górnym rogu pierwszej strony; reszta wydruku jest czarno-biała">L.p. w ZiHeR:</label>
-        <input id="lp" class="lp" maxlength="12" autocomplete="off" placeholder="np. 12">
-      </div>
-      <div class="buyer-check" id="buyer-check" role="status" aria-live="polite"></div>
-      <div class="row wrap">
-        <button type="button" id="btn-categorize" class="gemini-btn" aria-label="Rozpoznaj pozycje i numer (Gemini)" title="Rozpoznaj pozycje i numer (Gemini)"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><defs><linearGradient id="gemini-grad" x1="3" y1="21" x2="21" y2="3" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#4285f4"/><stop offset="1" stop-color="#9b72cb"/></linearGradient></defs><path fill="url(#gemini-grad)" d="M12 1C12.6 7.1 16.9 11.4 23 12 16.9 12.6 12.6 16.9 12 23 11.4 16.9 7.1 12.6 1 12 7.1 11.4 11.4 7.1 12 1Z"/></svg></button>
-        <span class="muted small grow">Zdjęcia paragonu lub PDF faktury: odczytam pozycje, przypiszę je do kategorii i wpiszę numer dokumentu; sprawdź wynik w sekcji 2.</span>
       </div>
     </section>
 
-    <section class="card">
-      <h2>2. Cel zakupu</h2>
+    <section class="blok" aria-labelledby="cats-tytul">
+      <h2 id="cats-tytul">Cel zakupu</h2>
       <div class="items-summary small" id="items-summary" role="status" hidden></div>
-      <div class="cats" id="cats">
-        <span class="head">Kategoria</span><span class="head desc">Opis celu</span><span class="head" style="text-align:right">Kwota (zł)</span>
+      <div class="cats" id="cats"></div>
+    </section>
+
+    <details class="blok" id="wiecej">
+      <summary><span>Uwagi, refundacja, księgowanie</span> <span class="muted small" id="wiecej-opis"></span></summary>
+      <div class="pola">
+        <label class="pole pole-cale">Uwagi<input id="uwagi"></label>
+        <label class="pole">Refundacja<input id="refundacja"></label>
+        <label class="pole">Forma zapłaty (prywatnie)<select id="forma_zwrotu"></select></label>
+        <label class="pole">Data wpływu<input id="data_wplywu" type="date"></label>
+        <label class="pole">Poz. w książce bankowej<input id="poz_bank"></label>
+        <div class="pole"><label for="zaksiegowano">Zaksięgowano (+)</label><div class="row"><input id="zaksiegowano" class="num amount grow"><button type="button" class="icon" id="btn-sum" title="Wstaw sumę kategorii" aria-label="Wstaw sumę kategorii">∑</button></div></div>
+        <label class="pole">Zawyżona (-)<input id="zawyzona" class="num amount"></label>
+        <label class="pole">Forma korekty<select id="forma_korekty"></select></label>
+        <label class="pole">Środki 1,5%<input id="kwota_15" class="num amount"></label>
       </div>
-      <div class="row muted" style="margin-top:8px"><span id="total">Suma zaznaczonych: 0,00 zł</span></div>
-    </section>
-
-    <section class="card">
-      <h2>Uwagi</h2>
-      <input id="uwagi">
-    </section>
-
-    <section class="card">
-      <h2>3. Refundacja</h2>
-      <input id="refundacja">
-    </section>
-
-    <section class="card">
-      <h2>4. Pola opcjonalne</h2>
-      <div class="opts">
-        <label for="forma_zwrotu">Forma zapł. (priv):</label><select id="forma_zwrotu"></select>
-        <label for="data_wplywu">Data wpływu:</label><input id="data_wplywu" type="date">
-        <label for="forma_korekty">Forma korekty:</label><select id="forma_korekty"></select>
-        <label for="kwota_15">Środki 1,5%:</label><input id="kwota_15" class="num amount">
-        <label for="zaksiegowano">Zaksięgowano (+):</label>
-        <div class="row"><input id="zaksiegowano" class="num amount grow"><button class="icon" id="btn-sum" title="Wstaw sumę kategorii">∑</button></div>
-        <label for="zawyzona">Zawyżona (-):</label><input id="zawyzona" class="num amount">
-        <label for="poz_bank">Poz. ks. bank.:</label><input id="poz_bank">
-      </div>
-    </section>
+    </details>
 
     <div class="actions">
-      <button class="primary" id="btn-generate">GENERUJ OPIS</button>
+      <span class="suma" id="total">0,00 zł</span>
+      <button type="button" class="primary" id="btn-generate">Generuj opis</button>
     </div>
-    <div class="status" id="status">Gotowe.</div>
+    <div class="status" id="status" role="status"></div>
     <footer class="muted">Wydano dla V ŚDH "Patria" — wykonał Roch Rupar</footer>
   </main>
 
   <!-- ===== Podgląd ===== -->
-  <aside class="preview-col">
-    <section class="card" id="drop-zone">
-      <div class="preview-tabs">
-        <button id="tab-invoice" class="active">Faktura</button>
-        <button id="tab-receipt" hidden>Paragon</button>
-        <button id="tab-result" disabled>Wynik</button>
-        <span class="grow"></span>
-        <button id="btn-download" disabled>Pobierz</button>
-        <button id="btn-print" disabled>Otwórz / drukuj</button>
+  <aside class="preview-col" id="drop-zone" aria-label="Podgląd">
+    <div class="preview-tabs">
+      <button type="button" id="tab-invoice" class="active">Faktura</button>
+      <button type="button" id="tab-receipt" hidden>Paragon</button>
+      <button type="button" id="tab-result" disabled>Wynik</button>
+      <span class="grow"></span>
+      <button type="button" id="btn-print" disabled>Otwórz / drukuj</button>
+      <button type="button" class="primary" id="btn-download" disabled>Pobierz</button>
+    </div>
+    <iframe class="pdf-frame" id="pdf-frame" title="Podgląd PDF" hidden></iframe>
+    <button type="button" class="pdf-empty" id="pdf-empty">Upuść tu PDF faktury albo zdjęcia paragonu<span class="muted">lub kliknij, żeby wybrać</span></button>
+    <div class="receipt-layout" id="receipt-layout" hidden>
+      <div class="rl-bar">
+        <span class="small muted grow" id="rl-info" aria-live="polite"></span>
+        <button type="button" id="btn-rl-auto" title="Wspólna skala: 1:1 albo tyle, ile potrzeba, żeby wszystko się zmieściło">Rozmiar automatyczny</button>
       </div>
-      <iframe class="pdf-frame" id="pdf-frame" title="Podgląd PDF" hidden></iframe>
-      <div class="pdf-empty" id="pdf-empty">
-        <div><img src="/icon.png" alt="">Wybierz lub upuść tu PDF faktury albo zdjęcia paragonu</div>
+      <div class="rl-pane" id="rl-pane">
+        <div class="rl-page" id="rl-page" aria-label="Strona A4 ze skanem paragonu"><div class="rl-margin" id="rl-margin"></div></div>
       </div>
-      <div class="receipt-layout" id="receipt-layout" hidden>
-        <div class="rl-bar">
-          <span class="small muted grow" id="rl-info" aria-live="polite"></span>
-          <button type="button" id="btn-rl-auto" title="Wspólna skala: 1:1 albo tyle, ile potrzeba, żeby wszystko się zmieściło">Rozmiar automatyczny</button>
-        </div>
-        <div class="rl-pane" id="rl-pane">
-          <div class="rl-page" id="rl-page" aria-label="Strona A4 ze skanem paragonu"><div class="rl-margin" id="rl-margin"></div></div>
-        </div>
-      </div>
-    </section>
+    </div>
   </aside>
 </div>
 
-<!-- ===== Ustawienia ===== -->
-<dialog id="settings">
-  <form method="dialog" id="settings-form">
-    <h2>Moje ustawienia domyślne</h2>
-    <p class="muted small">Ustawienia, podpowiedzi opisów i baza faktur są tylko Twoje — inni użytkownicy ich nie widzą.</p>
-    <div class="grid2">
-      <label for="s-unit">Domyślny odbiorca:</label><input id="s-unit" placeholder="Dla Harcerzy z X DH">
-      <label for="s-arkusz">Link do arkusza Google:</label><input id="s-arkusz" type="url">
-      <label for="s-refundacja">Refundacja:</label><input id="s-refundacja">
-      <label for="s-buyer">Nabywca (sprawdzanie dokumentów):</label>
-      <select id="s-buyer"><option value="">— brak (nie sprawdzaj) —</option></select>
-      <label for="s-theme">Motyw (ta przeglądarka):</label>
-      <select id="s-theme">
-        <option value="">systemowy</option><option value="light">jasny</option><option value="dark">ciemny</option>
-      </select>
-    </div>
-    <div class="sep"></div>
-    <div class="row">
-      <button type="button" id="btn-sync">Pobierz z arkusza</button>
-      <button type="button" id="btn-open-sheet">Otwórz arkusz</button>
-    </div>
-    <p class="muted status" id="csv-status"></p>
-    <div class="sep"></div>
-    <div class="row wrap">
-      <button type="button" id="btn-modele">Modele AI i klucze</button>
-      <button type="button" id="btn-druzyna">Ustawienia drużyny</button>
-      <a class="button" href="/rozszerzenie" target="_blank" rel="noopener">Rozszerzenie ZiHeR</a>
-    </div>
-    <div class="foot">
-      <button type="button" id="btn-settings-cancel">Anuluj</button>
-      <button type="submit" class="primary" id="btn-settings-save">ZAPISZ</button>
-    </div>
-  </form>
-</dialog>
+<!-- ===== Ustawienia =====
+     Karty przełącza okna.js. [data-zapis="id przycisku"] = pola z osobnym zapisem; reszta zapisuje się od razu po zmianie. -->
+<dialog id="settings" class="wide z-kartami" aria-labelledby="settings-tytul">
+  <header class="okno-glowa">
+    <h2 id="settings-tytul">Ustawienia</h2>
+    <span class="status small" id="s-status" role="status"></span>
+    <button type="button" class="icon" data-zamknij aria-label="Zamknij">✕</button>
+  </header>
+  <nav class="karty" aria-label="Działy ustawień">
+    <button type="button" id="btn-ogolne" data-karta="k-ogolne">Ogólne</button>
+    <button type="button" id="btn-modele" data-karta="k-modele">Modele AI</button>
+    <button type="button" id="btn-druzyna" data-karta="k-druzyna">Składki</button>
+    <button type="button" id="btn-account" data-karta="k-konto">Konto</button>
+  </nav>
 
-<!-- ===== Modele AI ===== -->
-<dialog id="modele" class="wide">
-  <h2>Modele AI i klucze</h2>
-  <p class="muted small">Klucz zapisuje się zaszyfrowany i otwiera go dopiero Twoje hasło. Gdy hasło nada Ci administrator, wpisz klucze ponownie. Bez własnego modelu działają tylko podstawowe funkcje na wspólnym kluczu: numer faktury, kategorie i krótki opis.</p>
-  <div class="table-wrap">
+  <section class="karta" id="k-ogolne">
+    <div class="pola">
+      <label class="pole pole-cale">Odbiorca<input id="s-unit" maxlength="200" placeholder="Dla Harcerzy z X DH"></label>
+      <label class="pole">Refundacja<input id="s-refundacja"></label>
+      <label class="pole" id="s-buyer-pole">Sprawdzaj nabywcę na dokumentach<select id="s-buyer"><option value="">nie sprawdzaj</option></select></label>
+      <div class="pole pole-cale">
+        <label for="s-arkusz">Arkusz Google z fakturami</label>
+        <div class="row"><input id="s-arkusz" type="url" class="grow" placeholder="https://docs.google.com/…"><button type="button" id="btn-sync" hidden>Pobierz faktury</button><button type="button" id="btn-open-sheet" hidden>Otwórz</button></div>
+        <p class="small" id="csv-status" role="status"></p>
+      </div>
+      <fieldset class="pole wybor"><legend>Motyw</legend>
+        <label><input type="radio" name="s-theme" value=""><span>jak w systemie</span></label>
+        <label><input type="radio" name="s-theme" value="light"><span>jasny</span></label>
+        <label><input type="radio" name="s-theme" value="dark"><span>ciemny</span></label>
+      </fieldset>
+      <fieldset class="pole wybor"><legend>Animacje</legend>
+        <label><input type="radio" name="s-ruch" value=""><span>włączone</span></label>
+        <label><input type="radio" name="s-ruch" value="nie"><span>wyłączone</span></label>
+      </fieldset>
+      <div class="pole pole-cale"><a href="/rozszerzenie" target="_blank" rel="noopener">Rozszerzenie ZiHeR: pobierz i zainstaluj</a></div>
+    </div>
+  </section>
+
+  <section class="karta" id="k-modele" hidden>
+    <h3>Kto się czym zajmuje</h3>
+    <div class="m-zadania" id="m-zadania"></div>
+    <h3>Twoje modele</h3>
+    <ul class="wiersze" id="m-lista"></ul>
+    <button type="button" id="btn-m-dodaj">Dodaj model</button>
+    <form id="m-form" data-zapis="btn-m-zapisz" hidden>
+      <h3 id="m-tytul">Nowy model</h3>
+      <div class="pola">
+        <label class="pole">Dostawca<select id="m-dostawca"></select></label>
+        <label class="pole">Model<input id="m-model" maxlength="200" required autocomplete="off"></label>
+        <label class="pole pole-cale" id="m-adres-pole">Adres<input id="m-adres" type="url" maxlength="300" placeholder="http://localhost:11434/v1"></label>
+        <label class="pole pole-cale" id="m-klucz-pole">Klucz API<input id="m-klucz" type="password" maxlength="500" autocomplete="off"></label>
+        <label class="pole pole-cale">Nazwa na liście<input id="m-nazwa" maxlength="100"></label>
+      </div>
+      <label class="check"><input type="checkbox" id="m-ukrywaj"> <span>Utajniaj dane osobowe, zanim trafią do tego modelu</span></label>
+      <p class="small error" id="m-ostrzezenie" hidden>Nazwiska rodziców i dzieci oraz numery kont trafią do dostawcy w chmurze.</p>
+      <details class="m-pomoc"><summary>Jak to skonfigurować</summary><div id="m-info" class="m-info"></div></details>
+      <div class="row"><button class="primary" id="btn-m-zapisz">Zapisz model</button><button type="button" id="btn-m-anuluj">Anuluj</button></div>
+    </form>
+    <p class="status small" id="m-status" role="status"></p>
+    <p class="muted small">Klucz jest zaszyfrowany Twoim hasłem. Gdy nowe hasło nada Ci administrator, wpisz klucze ponownie.</p>
+  </section>
+
+  <section class="karta" id="k-druzyna" data-zapis="btn-d-zapisz" hidden>
+    <h3>Podział składki rocznej</h3>
     <table class="users">
-      <thead><tr><th>Nazwa</th><th>Dostawca</th><th>Model</th><th>Klucz</th><th>Zajmuje się</th><th>Dostaje dane</th><th></th></tr></thead>
-      <tbody id="m-lista"></tbody>
+      <thead><tr><th>Rok</th><th class="num">Wpłata (zł)</th><th class="num">w tym składka (zł)</th><th class="num">Darowizna (zł)</th><th></th></tr></thead>
+      <tbody id="d-lata"></tbody>
     </table>
-  </div>
-  <p class="small" id="m-wolne"></p>
-  <form id="m-form">
-    <h3 id="m-tytul">Dodaj model</h3>
-    <div class="grid2">
-      <label for="m-dostawca">Dostawca:</label>
-      <div class="row"><select id="m-dostawca" class="grow"></select><button type="button" class="icon" id="btn-m-info" aria-expanded="false" aria-controls="m-info" aria-label="Jak to skonfigurować" title="Jak to skonfigurować">ⓘ</button></div>
-      <div id="m-info" class="notice m-info" hidden></div>
-      <label for="m-nazwa">Nazwa (dla Ciebie):</label><input id="m-nazwa" maxlength="100" required>
-      <label for="m-model">Model:</label><input id="m-model" maxlength="200" required autocomplete="off">
-      <label for="m-adres">Adres:</label><input id="m-adres" type="url" maxlength="300" placeholder="http://localhost:11434/v1">
-      <label for="m-klucz">Klucz API:</label><input id="m-klucz" type="password" maxlength="500" autocomplete="off">
-    </div>
-    <fieldset class="m-funkcje">
-      <legend>Czym się zajmuje</legend>
-      <label class="check"><input type="checkbox" id="m-f-fv"> <span>Faktury i paragony <span class="muted small"></span></span></label>
-      <label class="check"><input type="checkbox" id="m-f-opis"> <span>Opisy z hasła <span class="muted small"></span></span></label>
-      <label class="check"><input type="checkbox" id="m-f-wyciagi"> <span>Wyciągi bankowe <span class="muted small"></span></span></label>
-      <label class="check"><input type="checkbox" id="m-f-utajnianie"> <span>Utajnianie danych: wskazuje dane osobowe, zanim wyciąg albo faktura trafi do innego modelu <span class="muted small"></span></span></label>
-      <p class="muted small" id="m-f-info">Utajnianiem może się zająć tylko model lokalny.</p>
-    </fieldset>
-    <label class="check"><input type="checkbox" id="m-ukrywaj"> <span>Ten model dostaje dane utajnione (bez nazwisk, kont, adresów, telefonów). Faktury są utajniane tylko wtedy, gdy zajmuje się tym model lokalny; wyciągi także bez niego, wbudowaną listą słów.</span></label>
-    <p class="small error" id="m-ostrzezenie" hidden>Nazwiska rodziców i dzieci oraz numery kont trafią do dostawcy w chmurze.</p>
-    <div class="row"><button class="primary" id="btn-m-zapisz">Dodaj</button><button type="button" id="btn-m-anuluj" hidden>Anuluj edycję</button><span class="status small grow" id="m-status" role="status"></span></div>
-  </form>
-  <div class="foot"><button type="button" data-zamknij>Zamknij</button></div>
-</dialog>
+    <button type="button" id="btn-d-dodaj">Dodaj rok</button>
+    <label class="pole">Słowa, które wolno wysłać do AI mimo utajniania (bez nazwisk)<textarea id="d-slowa" rows="3"></textarea></label>
+    <div class="row"><button type="button" class="primary" id="btn-d-zapisz">Zapisz</button><span class="status small grow" id="dr-status" role="status"></span></div>
+  </section>
 
-<!-- ===== Ustawienia drużyny ===== -->
-<dialog id="druzyna">
-  <h2>Ustawienia drużyny</h2>
-  <p class="muted small">Podział składki rocznej Twojej jednostki. Korzysta z niego porównanie z wyciągiem i formularz w ZiHeR. Rok bez kwot = brak automatycznego podziału.</p>
-  <table class="users">
-    <thead><tr><th>Rok</th><th class="num">Wpłata (zł)</th><th class="num">w tym składka (zł)</th><th class="num">Darowizna (zł)</th><th></th></tr></thead>
-    <tbody id="d-lata"></tbody>
-  </table>
-  <p><button type="button" id="btn-d-dodaj">Dodaj rok</button></p>
-  <h3>Słowa widoczne dla AI</h3>
-  <p class="muted small">Słowa, które pozwalasz wysyłać mimo ukrywania danych. Oddziel je spacjami. Nie wpisuj tu nazwisk.</p>
-  <textarea id="d-slowa" rows="3" aria-label="Słowa widoczne dla AI"></textarea>
-  <p class="status small" id="dr-status" role="status"></p>
-  <div class="foot"><button type="button" data-zamknij>Anuluj</button><button type="button" class="primary" id="btn-d-zapisz">Zapisz</button></div>
+  <section class="karta" id="k-konto" hidden>
+    <div class="row"><strong class="grow" id="user-email"></strong><button type="button" id="btn-logout">Wyloguj</button></div>
+    <label class="check"><input type="checkbox" id="a-collect"> <span>Zgadzam się na zbieranie danych faktur i opisów</span></label>
+    <p class="muted small" id="a-notice"></p>
+    <p class="status small" id="a-status" role="status"></p>
+    <details id="a-haslo" data-zapis="btn-password"><summary>Zmień hasło</summary>
+      <div class="pola">
+        <label class="pole pole-cale">Obecne hasło<input id="a-old" type="password" autocomplete="current-password"></label>
+        <label class="pole">Nowe hasło<input id="a-new" type="password" autocomplete="new-password"></label>
+        <label class="pole">Powtórz nowe<input id="a-new2" type="password" autocomplete="new-password"></label>
+      </div>
+      <button type="button" class="primary" id="btn-password">Zmień hasło</button>
+    </details>
+    <p class="status small" id="p-status" role="status"></p>
+    <details><summary>Usuń konto</summary>
+      <p class="small">Usuwa konto i wszystkie zebrane dane Twoich faktur. Tego nie da się cofnąć.</p>
+      <div class="row"><input id="d-password" type="password" class="grow" placeholder="Twoje hasło" aria-label="Twoje hasło" autocomplete="current-password"><button type="button" class="danger" id="btn-delete-account">Usuń konto</button></div>
+      <p class="status small" id="d-status" role="status"></p>
+    </details>
+  </section>
 </dialog>
 
 <!-- ===== Wyciągi ===== -->
-<dialog id="wyciagi" class="wide">
-  <h2>Wyciągi bankowe i książka ZiHeR</h2>
-  <p class="muted small">Wyciągi i książka zostają w tej przeglądarce. Do ZiHeR trafia tylko to, co zatwierdzisz.</p>
+<dialog id="wyciagi" class="pelne" aria-labelledby="wyciagi-tytul">
+  <header class="okno-glowa">
+    <h2 id="wyciagi-tytul">Wyciągi i książka ZiHeR</h2>
+    <button type="button" class="icon" data-zamknij aria-label="Zamknij">✕</button>
+  </header>
   <p class="notice small" id="w-brak-rozszerzenia" hidden>Nie widzę rozszerzenia ZiHeR. <a href="/rozszerzenie" target="_blank" rel="noopener">Zainstaluj je</a> i odśwież stronę.</p>
-  <div class="row wrap">
-    <button type="button" id="btn-w-pliki">Wybierz wyciągi (PDF lub ZIP)</button>
+  <div class="w-wybor">
+    <div class="w-pliki"><button type="button" id="btn-w-pliki">Wybierz wyciągi PKO (PDF lub ZIP)</button><span class="small" id="w-pliki-opis"></span></div>
     <input type="file" id="w-pliki" accept="application/pdf,.pdf,application/zip,.zip" multiple hidden>
-    <span class="muted small grow" id="w-pliki-opis">Brak wyciągów (PKO)</span>
-    <label for="w-jednostka">Jednostka:</label>
-    <select id="w-jednostka" class="auto"></select>
-    <label for="w-rok">Rok:</label>
-    <select id="w-rok" class="auto"></select>
-    <button type="button" id="btn-w-odswiez">Odśwież listę</button>
-    <button type="button" class="primary" id="btn-w-porownaj">Porównaj</button>
+    <div class="w-ksiazka" id="w-ksiazka">
+      <label class="pole">Jednostka<select id="w-jednostka"></select></label>
+      <label class="pole">Rok<select id="w-rok"></select></label>
+      <button type="button" id="btn-w-odswiez">Odśwież</button>
+    </div>
   </div>
   <p class="status" id="w-status" role="status" aria-live="polite"></p>
   <div class="praca-host" id="w-praca"></div>
   <div id="w-wynik"></div>
-  <div class="foot w-foot">
-    <button type="button" id="btn-w-ai" hidden>✦ Zaproponuj opisy (AI)</button>
-    <span class="grow"></span>
-    <button type="button" data-zamknij>Zamknij</button>
+  <div class="foot w-foot" id="w-foot" hidden>
+    <button type="button" id="btn-w-ai" hidden>Zaproponuj opisy (AI)</button>
+    <span class="grow muted small">Do ZiHeR trafia tylko to, co zatwierdzisz.</span>
     <button type="button" class="primary" id="btn-w-zatwierdz" hidden>Zatwierdź zaznaczone</button>
   </div>
 </dialog>
@@ -309,57 +280,40 @@
 </dialog>
 
 <!-- ===== Historia i statystyki ===== -->
-<dialog id="history" class="wide">
-  <form method="dialog">
-    <div class="row">
-      <h2 class="grow" style="margin:0">Historia i statystyki</h2>
-      <div class="scope-tabs" id="scope-tabs" hidden>
-        <button type="button" data-scope="me" class="active">Moja</button>
-        <button type="button" data-scope="all">Globalna</button>
-      </div>
+<dialog id="history" class="wide" aria-labelledby="history-tytul">
+  <header class="okno-glowa">
+    <h2 id="history-tytul">Historia</h2>
+    <div class="seg" id="scope-tabs" role="group" aria-label="Zakres" hidden>
+      <button type="button" data-scope="me" class="active">Moja</button>
+      <button type="button" data-scope="all">Wszystkich</button>
     </div>
-    <div class="stat-tiles" id="stat-tiles" style="margin-top:12px"></div>
+    <button type="button" class="icon" data-zamknij aria-label="Zamknij">✕</button>
+  </header>
+  <div class="table-wrap">
+    <table class="users">
+      <thead><tr><th>Data</th><th class="col-user" hidden>Użytkownik</th><th>Nr faktury</th><th>Odbiorca</th><th class="num">Kwota (zł)</th><th></th></tr></thead>
+      <tbody id="history-body"></tbody>
+    </table>
+  </div>
+  <p class="status small" id="history-status" role="status"></p>
+  <details id="stat-box">
+    <summary>Statystyki <span class="muted small" id="stat-skrot"></span></summary>
     <div class="stat-cols">
       <div id="stat-users-box" hidden>
         <h3>Użytkownicy</h3>
         <table class="users"><thead><tr><th>Użytkownik</th><th class="num">Opisów</th><th class="num">Suma (zł)</th><th>Ostatni</th></tr></thead><tbody id="stat-users"></tbody></table>
       </div>
-      <div>
-        <h3>Odbiorcy</h3>
-        <table class="users"><thead><tr><th>Odbiorca</th><th class="num">Opisów</th><th class="num">Suma (zł)</th></tr></thead><tbody id="stat-units"></tbody></table>
-      </div>
-      <div>
-        <h3>Kategorie</h3>
-        <table class="users"><thead><tr><th>Kategoria</th><th class="num">Użyć</th><th class="num">Suma (zł)</th></tr></thead><tbody id="stat-cats"></tbody></table>
-      </div>
-      <div>
-        <h3>Miesiące</h3>
-        <table class="users"><thead><tr><th>Miesiąc</th><th class="num">Opisów</th><th class="num">Suma (zł)</th></tr></thead><tbody id="stat-months"></tbody></table>
-      </div>
-      <div>
-        <h3>Najczęstsze opisy</h3>
-        <table class="users"><thead><tr><th>Opis</th><th class="num">Użyć</th></tr></thead><tbody id="stat-desc"></tbody></table>
-      </div>
+      <div><h3>Odbiorcy</h3><table class="users"><thead><tr><th>Odbiorca</th><th class="num">Opisów</th><th class="num">Suma (zł)</th></tr></thead><tbody id="stat-units"></tbody></table></div>
+      <div><h3>Kategorie</h3><table class="users"><thead><tr><th>Kategoria</th><th class="num">Użyć</th><th class="num">Suma (zł)</th></tr></thead><tbody id="stat-cats"></tbody></table></div>
+      <div><h3>Miesiące</h3><table class="users"><thead><tr><th>Miesiąc</th><th class="num">Opisów</th><th class="num">Suma (zł)</th></tr></thead><tbody id="stat-months"></tbody></table></div>
+      <div><h3>Najczęstsze opisy</h3><table class="users"><thead><tr><th>Opis</th><th class="num">Użyć</th></tr></thead><tbody id="stat-desc"></tbody></table></div>
     </div>
-    <div class="sep"></div>
-    <h3>Wygenerowane opisy</h3>
-    <div class="table-wrap">
-      <table class="users">
-        <thead><tr><th>Data</th><th class="col-user" hidden>Użytkownik</th><th>Nr faktury</th><th>Odbiorca</th><th class="num">Kwota (zł)</th><th>Faktura</th><th></th></tr></thead>
-        <tbody id="history-body"></tbody>
-      </table>
-    </div>
-    <p class="status small" id="history-status"></p>
-    <div class="foot">
-      <button type="button" class="danger" id="btn-history-clear">Wyczyść historię</button>
-      <span class="grow"></span>
-      <button type="button" id="btn-history-close">Zamknij</button>
-    </div>
-  </form>
+  </details>
+  <div class="foot"><button type="button" class="danger cichy" id="btn-history-clear" hidden>Wyczyść historię</button></div>
 </dialog>
 
 <!-- ===== Zgoda (pierwsze logowanie, gdy nie było pytania przy rejestracji) ===== -->
-<dialog id="consent">
+<dialog id="consent" data-tylko-przycisk>
   <form method="dialog">
     <h2>Zbieranie danych</h2>
     <p class="notice" id="consent-notice"></p>
@@ -370,49 +324,19 @@
   </form>
 </dialog>
 
-<!-- ===== Moje konto ===== -->
-<dialog id="account">
-  <form method="dialog" id="account-form">
-    <h2>Moje konto <span class="muted small" id="a-email"></span></h2>
-    <div class="grid2">
-      <label for="a-unit">Odbiorca:</label><input id="a-unit" maxlength="200" placeholder="Dla Harcerzy z X DH">
-    </div>
-    <p class="notice small" id="a-notice"></p>
-    <label class="check"><input type="checkbox" id="a-collect"> Zgadzam się na zbieranie danych faktur i opisów</label>
-    <div class="row" style="margin-top:8px"><button type="button" id="btn-account-save">Zapisz</button><span class="status small" id="a-status"></span></div>
-
-    <div class="sep"></div>
-    <h3>Zmiana hasła</h3>
-    <div class="grid2">
-      <label for="a-old">Obecne hasło:</label><input id="a-old" type="password" autocomplete="current-password">
-      <label for="a-new">Nowe hasło:</label><input id="a-new" type="password" autocomplete="new-password">
-      <label for="a-new2">Powtórz nowe:</label><input id="a-new2" type="password" autocomplete="new-password">
-    </div>
-    <div class="row" style="margin-top:8px"><button type="button" id="btn-password">Zmień hasło</button><span class="status small" id="p-status"></span></div>
-
-    <div class="sep"></div>
-    <h3>Usunięcie konta</h3>
-    <p class="muted small">Usuwa konto i wszystkie zebrane dane Twoich faktur. Tego nie da się cofnąć.</p>
-    <div class="row">
-      <input id="d-password" type="password" class="grow" placeholder="Twoje hasło" autocomplete="current-password">
-      <button type="button" class="danger" id="btn-delete-account">Usuń konto</button>
-    </div>
-    <p class="status small" id="d-status"></p>
-
-    <div class="foot"><button type="button" id="btn-account-close">Zamknij</button></div>
-  </form>
-</dialog>
-
 <!-- ===== Panel administratora ===== -->
-<dialog id="admin" class="wide">
-  <form method="dialog">
-    <h2>Panel administratora</h2>
-    <div class="table-wrap">
-      <table class="users">
-        <thead><tr><th>E-mail</th><th>Odbiorca</th><th>Rola</th><th>Status</th><th>Zgoda</th><th></th></tr></thead>
-        <tbody id="users-body"></tbody>
-      </table>
-    </div>
+<dialog id="admin" class="wide z-kartami" aria-labelledby="admin-tytul">
+  <header class="okno-glowa">
+    <h2 id="admin-tytul">Panel administratora</h2>
+    <button type="button" class="icon" data-zamknij aria-label="Zamknij">✕</button>
+  </header>
+  <nav class="karty" aria-label="Działy panelu">
+    <button type="button" id="btn-ad-konta" data-karta="ad-konta">Użytkownicy</button>
+    <button type="button" id="btn-ad-kategorie" data-karta="ad-kategorie">Kategorie <span class="badge" id="cat-badge" hidden></span></button>
+    <button type="button" id="btn-ad-nabywcy" data-karta="ad-nabywcy">Nabywcy</button>
+  </nav>
+
+  <section class="karta" id="ad-konta">
     <div class="mail-box" id="mail-box" hidden>
       <div class="row">
         <strong class="grow" id="mail-title">Gotowy e-mail</strong>
@@ -423,73 +347,76 @@
         <label for="mail-to">Do:</label><input id="mail-to" readonly>
         <label for="mail-subject">Temat:</label><input id="mail-subject" readonly>
       </div>
-      <textarea id="mail-body" rows="12" readonly></textarea>
+      <textarea id="mail-body" aria-label="Treść e-maila" rows="12" readonly></textarea>
       <p class="muted small">Hasło nie jest nigdzie zapisane — po zamknięciu tego okna nie da się go odczytać.</p>
     </div>
-    <p class="status small" id="admin-status"></p>
+    <p class="status small" id="admin-status" role="status"></p>
+    <div class="table-wrap">
+      <table class="users">
+        <thead><tr><th>E-mail</th><th>Odbiorca</th><th>Rola</th><th>Status</th><th>Zgoda</th><th></th></tr></thead>
+        <tbody id="users-body"></tbody>
+      </table>
+    </div>
+    <details data-zapis="btn-add-user"><summary>Dodaj użytkownika</summary>
+      <div class="pola">
+        <label class="pole">E-mail<input id="n-email" type="email"></label>
+        <label class="pole">Odbiorca<input id="n-unit"></label>
+        <label class="pole">Rola<select id="n-role"><option value="user">użytkownik</option><option value="admin">administrator</option></select></label>
+        <label class="pole">Hasło<input id="n-password" type="password" placeholder="puste = losowe" autocomplete="new-password"></label>
+      </div>
+      <button type="button" class="primary" id="btn-add-user">Dodaj</button>
+    </details>
+  </section>
 
-    <div class="sep"></div>
-    <h3>Kategorie do weryfikacji <span class="badge" id="cat-badge" hidden></span></h3>
-    <p class="muted small">Przypisania nazw pozycji zgłoszone przez użytkowników, które nie zgadzają się z Twoimi albo są nowe. Zatwierdzone trafiają do pamięci rozpoznawania.</p>
+  <section class="karta" id="ad-kategorie" hidden>
+    <p class="status small" id="cat-status" role="status"></p>
     <div class="table-wrap">
       <table class="users">
         <thead><tr><th>Pozycja</th><th>Kategoria użytkownika</th><th>Użytkownik</th><th>Powód</th><th>Podobne przypisanie admina</th><th>Przypisz</th><th></th></tr></thead>
         <tbody id="cat-pending-body"></tbody>
       </table>
     </div>
-    <p class="status small" id="cat-status"></p>
-    <h4 class="sub">Dodaj przypisanie</h4>
-    <div class="add-cat">
-      <input id="ac-name" placeholder="nazwa pozycji, np. Chleb żytni" maxlength="200" aria-label="Nazwa pozycji">
-      <select id="ac-cat" aria-label="Kategoria"></select>
+    <details data-zapis="btn-add-cat"><summary>Dodaj przypisanie</summary>
+      <div class="pola">
+        <label class="pole">Nazwa pozycji<input id="ac-name" placeholder="np. Chleb żytni" maxlength="200"></label>
+        <label class="pole">Kategoria<select id="ac-cat"></select></label>
+      </div>
       <button type="button" class="primary" id="btn-add-cat">Dodaj</button>
-    </div>
+    </details>
+  </section>
 
-    <div class="sep"></div>
-    <h3>Nabywcy</h3>
-    <p class="muted small">Dane, które mają być na fakturach i paragonach. Użytkownicy wybierają swojego nabywcę w ustawieniach; aplikacja tylko ostrzega, gdy dokument nie zawiera jego danych.</p>
+  <section class="karta" id="ad-nabywcy" hidden>
+    <p class="status small" id="buyer-status" role="status"></p>
     <div class="table-wrap">
       <table class="users">
         <thead><tr><th>Nazwa</th><th>NIP</th><th>Adres</th><th></th></tr></thead>
         <tbody id="buyers-body"></tbody>
       </table>
     </div>
-    <h4 class="sub" id="buyer-form-title">Dodaj nabywcę</h4>
-    <div class="buyer-form">
-      <label for="b-name">Nazwa:</label><input id="b-name" maxlength="200" autocomplete="off">
-      <label for="b-street">Ulica i numer:</label><input id="b-street" maxlength="150" placeholder="np. ul. Przykładowa 1/2" autocomplete="off">
-      <label for="b-postal">Kod pocztowy:</label><input id="b-postal" maxlength="6" placeholder="00-000" inputmode="numeric" autocomplete="off">
-      <label for="b-city">Miasto:</label><input id="b-city" maxlength="100" autocomplete="off">
-      <label for="b-nip">NIP:</label><input id="b-nip" maxlength="20" inputmode="numeric" autocomplete="off">
-    </div>
-    <div class="row" style="margin-top:8px">
-      <button type="button" class="primary" id="btn-buyer-save">Dodaj</button>
-      <button type="button" id="btn-buyer-cancel" hidden>Anuluj edycję</button>
-      <span class="status small grow" id="buyer-status" role="status"></span>
-    </div>
-
-    <div class="sep"></div>
-    <h3>Dodaj użytkownika</h3>
-    <div class="add-user">
-      <input id="n-email" type="email" placeholder="e-mail">
-      <input id="n-unit" placeholder="odbiorca">
-      <select id="n-role"><option value="user">user</option><option value="admin">admin</option></select>
-      <input id="n-password" type="password" placeholder="hasło (puste = losowe)" autocomplete="new-password">
-      <button type="button" class="primary" id="btn-add-user">Dodaj</button>
-    </div>
-    <div class="foot"><button type="button" id="btn-admin-close">Zamknij</button></div>
-  </form>
+    <details id="buyer-box" data-zapis="btn-buyer-save"><summary id="buyer-form-title">Dodaj nabywcę</summary>
+      <div class="pola">
+        <label class="pole pole-cale">Nazwa<input id="b-name" maxlength="200" autocomplete="off"></label>
+        <label class="pole">Ulica i numer<input id="b-street" maxlength="150" autocomplete="off"></label>
+        <label class="pole">NIP<input id="b-nip" maxlength="20" inputmode="numeric" autocomplete="off"></label>
+        <label class="pole">Kod pocztowy<input id="b-postal" maxlength="6" placeholder="00-000" inputmode="numeric" autocomplete="off"></label>
+        <label class="pole">Miasto<input id="b-city" maxlength="100" autocomplete="off"></label>
+      </div>
+      <div class="row"><button type="button" class="primary" id="btn-buyer-save">Dodaj</button><button type="button" id="btn-buyer-cancel" hidden>Anuluj</button></div>
+    </details>
+  </section>
 </dialog>
 
-<script src="/static/documents.js?v=21"></script>
-<script src="/static/praca.js?v=21"></script>
-<script src="/static/ziher.js?v=21"></script>
-<script src="/static/modele.js?v=21"></script>
-<script src="/static/wyciagi.js?v=21"></script>
-<script src="/static/app.js?v=21"></script>
-<script src="/static/items.js?v=21"></script>
-<script src="/static/account.js?v=21"></script>
-<script src="/static/history.js?v=21"></script>
-<script src="/static/receipt.js?v=21"></script>
+<script src="/static/okna.js?v=22"></script>
+<script src="/static/documents.js?v=22"></script>
+<script src="/static/praca.js?v=22"></script>
+<script src="/static/ziher.js?v=22"></script>
+<script src="/static/modele.js?v=22"></script>
+<script src="/static/wyciagi.js?v=22"></script>
+<script src="/static/app.js?v=22"></script>
+<script src="/static/items.js?v=22"></script>
+<script src="/static/account.js?v=22"></script>
+<script src="/static/history.js?v=22"></script>
+<script src="/static/receipt.js?v=22"></script>
+<script type="module" src="/static/narzedzia.mjs?v=22"></script>
 </body>
 </html>

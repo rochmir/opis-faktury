@@ -227,6 +227,7 @@ function renderReceipts() {
     ? `${n} ${photosWord(n)} paragonu` + (n >= RECEIPT_MAX ? ` (limit ${RECEIPT_MAX})` : "")
     : "";
   $("btn-pick").disabled = receipts.busy;
+  if (state.meta) odswiezWidok();
 }
 
 const findReceipt = (id) => receipts.items.findIndex((it) => it.id === id);
@@ -605,11 +606,12 @@ const ed = {
 
 // Otwiera edytor; zwraca true po „Zatwierdź”. Przejmuje src (zwalnia je po zamknięciu).
 async function openEditor(item, src = null, subtitle = "") {
+  const nowe = !!src;
   if (!src) src = await decodeImage(item.blob);
   const [w, h] = srcSize(src);
   Object.assign(ed, {
     item, src, w, h, rot: 0, rotBlob: null, corners: item.corners.map((p) => [...p]),
-    drag: null, hover: -1, result: false,
+    drag: null, hover: -1, result: false, nowe,
   });
   resetZoom();
   // Skan zatwierdzonego zdjęcia już jest — pokaż go od razu (bez pytania serwera).
@@ -1204,8 +1206,10 @@ function bindReceipts() {
   $("btn-crop-view-preview").addEventListener("click", () => setEditorMode("preview"));
   $("btn-crop-cancel").addEventListener("click", () => { ed.result = false; $("crop-editor").close(); });
   $("btn-crop-ok").addEventListener("click", confirmEditor);
-  $("crop-editor").addEventListener("cancel", (ev) => { if (ed.saving) ev.preventDefault(); });
-  // Esc też zamyka okno (wynik = false); „close” kończy openEditor.
+  // Kliknięcie obok i Esc (okna.js): bez zmian zamyka, po zmianie pyta. Nowe zdjęcie zamknięcie by wyrzuciło.
+  $("crop-editor").blokada = () => ed.saving;
+  $("crop-editor").niezapisane = () => (ed.nowe ? "To zdjęcie nie zostanie dodane." : ed.rot || JSON.stringify(ed.corners) !== JSON.stringify(ed.item.corners) ? "Zmienione narożniki przepadną." : "");
+  // „close” kończy openEditor.
   $("crop-editor").addEventListener("close", () => {
     const resolve = ed.resolve;
     ed.resolve = null;

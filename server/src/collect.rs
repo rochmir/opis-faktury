@@ -12,7 +12,7 @@ const MAX_TEXT_CHARS: usize = 200_000;
 
 pub const NOTICE: &str = "Dane faktur (tekst odczytany z PDF) i ich opisów są zbierane na potrzeby rozwijania \
 aplikacji. Trafiają do Twojego folderu jako pliki tekstowe (.md). Pliki PDF nie są \
-nigdzie przechowywane. Zgodę możesz w każdej chwili wycofać w „Moje konto”.";
+nigdzie przechowywane. Zgodę możesz w każdej chwili wycofać w Ustawieniach, dział Konto.";
 
 /// Wszystko, co składa się na jeden rekord.
 pub struct Record<'a> {

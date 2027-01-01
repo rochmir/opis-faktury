@@ -22,23 +22,18 @@ function askConsent(me) {
   dlg.showModal();
 }
 
-// ---------------------------------------------------------------- moje konto
-function openAccount() {
-  const me = state.me;
-  $("a-email").textContent = me.email;
-  $("a-unit").value = me.unit || "";
-  $("a-notice").textContent = me.notice;
-  $("a-collect").checked = !!me.collect;
-  for (const id of ["a-old", "a-new", "a-new2", "d-password"]) $(id).value = "";
-  for (const id of ["a-status", "p-status", "d-status"]) statusIn(id, "");
-  $("account").showModal();
+// ---------------------------------------------------------------- konto (karta w ustawieniach)
+function pokazKonto() {
+  $("a-collect").checked = !!state.me.collect;
+  $("a-notice").textContent = state.me.notice;
+  statusIn("d-status", "");
 }
 
-async function saveAccount() {
+async function zapiszZgode() {
   try {
-    state.me = await sendJSON("/api/account", "PUT", { unit: $("a-unit").value, collect: $("a-collect").checked });
+    state.me = await sendJSON("/api/account", "PUT", { collect: $("a-collect").checked });
     statusIn("a-status", "Zapisano.", "ok");
-  } catch (e) { statusIn("a-status", e.message, "error"); }
+  } catch (e) { $("a-collect").checked = !!state.me.collect; statusIn("a-status", e.message, "error"); }
 }
 
 async function changePassword() {
@@ -46,6 +41,8 @@ async function changePassword() {
   try {
     await sendJSON("/api/account/password", "POST", { old: $("a-old").value, new: $("a-new").value });
     for (const id of ["a-old", "a-new", "a-new2"]) $(id).value = "";
+    $("a-haslo").open = false;
+    zapisane($("a-haslo"));
     statusIn("p-status", "Hasło zmienione.", "ok");
   } catch (e) { statusIn("p-status", e.message, "error"); }
 }
@@ -70,13 +67,13 @@ function mailTemplate(kind, email, password) {
     return {
       subject: "Nowe hasło do aplikacji VATra",
       body: `Czuwaj!\n\nNa Twoją prośbę ustawiono nowe hasło do aplikacji VATra.\n\n${access}\n\n`
-        + "Po zalogowaniu zmień hasło w „Moje konto” → „Zmiana hasła”.\n\nPozdrawiam",
+        + "Po zalogowaniu zmień hasło w Ustawieniach, dział Konto.\n\nPozdrawiam",
     };
   }
   return {
     subject: "Konto w Generatorze Opisu Faktury",
     body: `Czuwaj!\n\nTwoje konto w Generatorze Opisu Faktury jest aktywne.\n\n${access}\n\n`
-      + "Po pierwszym zalogowaniu zmień hasło w „Moje konto” → „Zmiana hasła”.\n\nPozdrawiam",
+      + "Po pierwszym zalogowaniu zmień hasło w Ustawieniach, dział Konto.\n\nPozdrawiam",
   };
 }
 
@@ -399,16 +396,21 @@ async function removeBuyer(b) {
 
 // ---------------------------------------------------------------- start
 function initAccount(me) {
-  $("btn-account").addEventListener("click", openAccount);
-  $("btn-account-save").addEventListener("click", saveAccount);
+  $("k-konto").addEventListener("karta", pokazKonto);
+  $("a-collect").addEventListener("change", zapiszZgode);
+  // Puste pola hasła po zamknięciu okna; porzucone wpisywanie nie zostaje w stronie.
+  $("settings").addEventListener("close", () => {
+    for (const id of ["a-old", "a-new", "a-new2", "d-password"]) $(id).value = "";
+    statusIn("a-status", "");
+    statusIn("p-status", "");
+  });
   $("btn-password").addEventListener("click", changePassword);
   $("btn-delete-account").addEventListener("click", deleteAccount);
-  $("btn-account-close").addEventListener("click", () => $("account").close());
 
   if (me.role === "admin") {
     $("btn-admin").hidden = false;
     $("btn-admin").addEventListener("click", openAdmin);
-    $("btn-admin-close").addEventListener("click", () => $("admin").close());
+    $("admin").niezapisane = () => ($("mail-box").hidden ? "" : "Hasło z gotowego e-maila zniknie razem z tym oknem.");
     $("admin").addEventListener("close", hideMail);  // hasło znika razem z oknem
     $("btn-add-user").addEventListener("click", addUser);
     $("btn-mail-copy").addEventListener("click", copyMail);

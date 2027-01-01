@@ -76,7 +76,8 @@ function sumSelected() {
 
 function recalcTotal(force = false) {
   const formatted = fmt(sumSelected());
-  $("total").textContent = `Suma zaznaczonych: ${formatted} zł`;
+  $("total").textContent = `${formatted} zł`;
+  odswiezWidok();
   const zaks = $("zaksiegowano");
   // Aktualizuj automatycznie tylko dopóki użytkownik nie zmienił pola ręcznie.
   if (force || zaks.value.trim() === "" || zaks.value.trim() === state.zaksAuto) {
@@ -97,7 +98,7 @@ function fillDatalist(list, values) {
 
 function buildCategories() {
   const box = $("cats");
-  box.querySelectorAll(".cat-row, .cat-cell, .cel-propozycje, .cat-items").forEach((el) => el.remove());
+  box.replaceChildren();
   for (const cat of state.meta.categories) {
     const label = document.createElement("label");
     label.className = "cat-cell";
@@ -116,7 +117,7 @@ function buildCategories() {
     const aiBtn = document.createElement("button");
     aiBtn.type = "button";
     aiBtn.className = "icon";
-    aiBtn.textContent = "✦";
+    aiBtn.textContent = "AI";
     aiBtn.disabled = true;
     aiBtn.title = "Wpisz krótkie hasło, a AI zaproponuje opis";
     aiBtn.setAttribute("aria-label", `Zaproponuj opis: ${cat.label}`);
@@ -134,6 +135,8 @@ function buildCategories() {
     kwota.className = "cat-cell num";
     kwota.disabled = true;
     kwota.inputMode = "decimal";
+    kwota.placeholder = "0,00 zł";
+    kwota.setAttribute("aria-label", `Kwota: ${cat.label}`);
 
     // Obiekt wiersza trzymamy na etykiecie (klasa cat-row = jeden na kategorię).
     label.classList.add("cat-row");
@@ -155,7 +158,11 @@ function buildCategories() {
     itemsBox.hidden = true;
     label.itemsBox = itemsBox;
 
-    box.append(label, celBox, dl, kwota, propozycje, itemsBox);
+    // Bez zaznaczenia widać samą nazwę (style.css, .kat:has).
+    const kat = document.createElement("div");
+    kat.className = "kat";
+    kat.append(label, celBox, dl, kwota, propozycje, itemsBox);
+    box.append(kat);
   }
   const un = document.createElement("div");
   un.className = "cat-items unassigned";
@@ -168,6 +175,16 @@ function buildCategories() {
   ign.hidden = true;
   box.append(ign);
   renderItems();
+}
+
+// Chowa to, co w tej chwili nic nie mówi.
+const POLA_WIECEJ = { uwagi: "", refundacja: "nie dotyczy", forma_zwrotu: "nie dotyczy", poz_bank: "nie dotyczy", zawyzona: "nie dotyczy", forma_korekty: "nie dotyczy", kwota_15: "nie dotyczy" };
+function odswiezWidok() {
+  const dokument = !!state.invoiceFile || receipts.items.length > 0;
+  $("btn-categorize").hidden = !dokument;
+  $("btn-clear").hidden = !dokument && !state.resultBlob && !$("invoice-number").value.trim() && !$("lp").value.trim() && !document.querySelector(".cat-row input:checked");
+  const wpisane = Object.entries(POLA_WIECEJ).filter(([id, puste]) => ![puste, ""].includes($(id).value.trim().toLowerCase()));
+  $("wiecej-opis").textContent = wpisane.map(([id]) => `${document.querySelector(`label:has(#${id})`).firstChild.textContent}: ${$(id).value}`).join(" · ");
 }
 
 function applyDefaults() {
@@ -301,7 +318,10 @@ function showPdf(which) {
   const layout = which === "receipt";   // zakładka „Paragon” to układ strony A4 (receipt.js), nie PDF
   const url = layout ? null : urls[which];
   state.tab = which;
-  for (const tab of ["invoice", "receipt", "result"]) $(`tab-${tab}`).classList.toggle("active", tab === which);
+  for (const tab of ["invoice", "receipt", "result"]) {
+    $(`tab-${tab}`).classList.toggle("active", tab === which);
+    $(`tab-${tab}`).setAttribute("aria-pressed", String(tab === which));
+  }
   $("pdf-frame").hidden = !url;
   $("pdf-empty").hidden = layout || !!url;
   $("receipt-layout").hidden = !layout;
@@ -327,11 +347,13 @@ function setInvoiceFile(file) {
   state.invoiceFile = file || null;
   hideBuyerCheck();
   state.invoiceUrl = file ? URL.createObjectURL(file) : null;
-  $("file-label").textContent = file ? file.name : "PDF albo zdjęcia paragonu (możesz też upuścić je na podgląd)";
+  $("file-label").textContent = file ? file.name : "";
+  $("file-label").hidden = !file;
+  odswiezWidok();
   showPdf("invoice");
   if (file) {
     state.aiSuggestionId = "";
-    setStatus(`Wczytano plik: ${file.name}`);
+    setStatus("");
     checkInvoiceBuyer(file);
     showKsefNumber(file);
   }
@@ -389,7 +411,8 @@ async function openInvoiceLink() {
   const link = hits[0].link;
   if (/^https?:\/\//i.test(link)) window.open(link, "_blank", "noopener");
   $("invoice-number").value = nr;
-  setStatus(`Otwarto link do faktury ${nr}. Pobierz plik i przeciągnij go na podgląd (albo „Wybierz plik”).`);
+  setStatus(`Otwarto link do faktury ${nr}. Pobierz plik i upuść go na podgląd.`);
+  odswiezWidok();
 }
 
 // ---------------------------------------------------------------- generowanie
@@ -519,6 +542,7 @@ function fillForm(doc) {
   state.ziher = doc.ziher_wpis ? { ksiazka: doc.ziher_ksiazka, wpis: doc.ziher_wpis } : null;
   recalcTotal();
   set("zaksiegowano", doc.zaksiegowano || $("zaksiegowano").value);
+  $("wiecej").open = !!$("wiecej-opis").textContent;
   state.aiSuggestionId = "";
   setStatus(`Wczytano opis ${doc.invoice_number || "(bez numeru)"} z historii. Wybierz ponownie PDF faktury, jeśli ma być dołączony.`);
 }
@@ -541,74 +565,109 @@ function clearWorkspace() {
   state.aiSuggestionId = "";
   applyDefaults();
   recalcTotal();
-  setStatus("Wyczyszczono formularz.");
+  setStatus("");
 }
 
 // ---------------------------------------------------------------- ustawienia
+// Karta „Ogólne” zapisuje się sama po każdej zmianie.
 async function openSettings() {
   const s = await getJSON("/api/settings");
-  $("s-unit").value = s.unit || "";
+  $("s-unit").value = state.me.unit || s.unit || "";
   $("s-arkusz").value = s.arkusz || "";
   $("s-refundacja").value = s.refundacja || "";
   await fillBuyerSelect();
-  let theme = "";
-  try { theme = localStorage.getItem("theme") || ""; } catch (e) { /* ignoruj */ }
-  $("s-theme").value = theme;
-  $("csv-status").textContent = `Ostatnia aktualizacja CSV: ${s.last_update}`;
+  for (const [nazwa, klucz] of [["s-theme", "theme"], ["s-ruch", "ruch"]]) {
+    let zapamietane = "";
+    try { zapamietane = localStorage.getItem(klucz) || ""; } catch (e) { /* ignoruj */ }
+    for (const r of document.getElementsByName(nazwa)) r.checked = r.value === zapamietane;
+  }
+  $("csv-status").textContent = s.last_update === "Nigdy" ? "" : `Pobrano: ${s.last_update}`;
+  pokazPrzyciskiArkusza();
+  statusIn("s-status", "");
+  pokazKarte("k-ogolne");
   $("settings").showModal();
 }
 
-// Lista nabywców do selecta w ustawieniach; błąd = select zostaje wyłączony (i nie nadpisze wyboru).
-let buyerSelected = "";
+function pokazPrzyciskiArkusza() {
+  $("btn-sync").hidden = $("btn-open-sheet").hidden = !/^https:\/\//i.test($("s-arkusz").value.trim());
+}
+
+// Lista nabywców do selecta w ustawieniach; błąd albo pusta lista = pole schowane.
 async function fillBuyerSelect() {
   const sel = $("s-buyer");
-  sel.disabled = true;
-  try {
-    const r = await getJSON("/api/buyers");
-    sel.replaceChildren(new Option("— brak (nie sprawdzaj) —", ""),
-      ...(r.items || []).map((b) => new Option(`${b.name} (NIP ${b.nip})`, b.id)));
-    buyerSelected = r.selected || "";
-    sel.value = buyerSelected;
-    sel.disabled = false;
-  } catch (e) { $("csv-status").textContent = "Nie udało się pobrać listy nabywców."; }
+  $("s-buyer-pole").hidden = true;
+  const r = await getJSON("/api/buyers").catch(() => null);
+  if (!r?.items?.length) return;
+  sel.replaceChildren(new Option("nie sprawdzaj", ""), ...r.items.map((b) => new Option(`${b.name} (NIP ${b.nip})`, b.id)));
+  sel.value = r.selected || "";
+  $("s-buyer-pole").hidden = false;
 }
 
-async function saveSettings(ev) {
-  ev.preventDefault();
-  try {
-    const body = {
-      unit: $("s-unit").value,
-      arkusz: $("s-arkusz").value, refundacja: $("s-refundacja").value,
-    };
-    const buyerChanged = !$("s-buyer").disabled && $("s-buyer").value !== buyerSelected;
-    if (buyerChanged) body.buyer_id = $("s-buyer").value;
-    await sendJSON("/api/settings", "PUT", body);
-    if (buyerChanged) {
-      buyerSelected = $("s-buyer").value;
-      hideBuyerCheck();
-      if (state.invoiceFile) checkInvoiceBuyer(state.invoiceFile);
+// Zapisy idą po kolei; okno czeka na ostatni (dialog.zapis w okna.js).
+function autozapis(zapisz) {
+  const poprzedni = $("settings").zapis || Promise.resolve();
+  const ten = $("settings").zapis = poprzedni.then(async () => {
+    statusIn("s-status", "Zapisuję…");
+    try { await zapisz(); statusIn("s-status", "Zapisano", "ok"); return true; }
+    catch (e) {
+      statusIn("s-status", `Nie zapisano: ${e.message}`, "error");
+      setTimeout(() => { if ($("settings").zapis === ten) $("settings").zapis = null; });   // następne zamknięcie już nie czeka na ten błąd
+      return false;
     }
-    const theme = $("s-theme").value;
-    try { theme ? localStorage.setItem("theme", theme) : localStorage.removeItem("theme"); } catch (e) { /* ignoruj */ }
-    if (theme) document.documentElement.dataset.theme = theme;
-    else delete document.documentElement.dataset.theme;
-    $("settings").close();
+  });
+  return ten;
+}
+
+const zapiszPole = (id, klucz, poZapisie) => autozapis(async () => {
+  const stara = state.meta.defaults[klucz], nowa = $(id).value.trim();
+  await sendJSON("/api/settings", "PUT", { [klucz]: nowa });
+  await loadMeta();
+  refreshSuggestions();
+  poZapisie?.(stara, nowa);
+});
+
+// Nowa wartość domyślna wchodzi też do otwartego formularza, o ile nikt jej tam nie zmienił.
+const podmienDomyslna = (id) => (stara, nowa) => { if ($(id).value.trim() === (stara || "").trim()) $(id).value = nowa; };
+
+function bindSettings() {
+  $("s-unit").addEventListener("change", () => autozapis(async () => {
+    const stara = state.me.unit || "";
+    state.me = await sendJSON("/api/account", "PUT", { unit: $("s-unit").value.trim() });
+    podmienDomyslna("unit")(stara, state.me.unit);
+  }));
+  $("s-refundacja").addEventListener("change", () => zapiszPole("s-refundacja", "refundacja", (stara, nowa) => {
+    podmienDomyslna("refundacja")(stara, nowa);
+    togglePaymentForm();
+    odswiezWidok();
+  }));
+  $("s-arkusz").addEventListener("input", pokazPrzyciskiArkusza);
+  $("s-arkusz").addEventListener("change", () => zapiszPole("s-arkusz", "arkusz"));
+  $("s-buyer").addEventListener("change", () => zapiszPole("s-buyer", "buyer_id", () => {
+    hideBuyerCheck();
+    if (state.invoiceFile) checkInvoiceBuyer(state.invoiceFile);
+  }));
+  for (const [nazwa, klucz] of [["s-theme", "theme"], ["s-ruch", "ruch"]]) for (const r of document.getElementsByName(nazwa)) {
+    r.addEventListener("change", () => {
+      try { r.value ? localStorage.setItem(klucz, r.value) : localStorage.removeItem(klucz); } catch (e) { /* ignoruj */ }
+      if (r.value) document.documentElement.dataset[klucz] = r.value; else delete document.documentElement.dataset[klucz];
+    });
+  }
+}
+
+async function pobierzArkusz() {
+  if ((await $("settings").zapis) === false) return;   // najpierw musi się zapisać wklejony link
+  $("csv-status").textContent = "Pobieram…";
+  try {
+    const r = await sendJSON("/api/invoices/sync", "POST", {});
+    $("csv-status").textContent = `Pobrano faktur: ${r.count} (${r.last_update})`;
     await loadMeta();
-    setStatus("Zapisano ustawienia.");
+    pokazBaze();
   } catch (e) {
     $("csv-status").textContent = e.message;
   }
 }
 
-async function csvAction(promise) {
-  $("csv-status").textContent = "Aktualizuję bazę…";
-  try {
-    const r = await promise;
-    $("csv-status").textContent = `Zaimportowano ${r.count} faktur. Ostatnia aktualizacja CSV: ${r.last_update}`;
-  } catch (e) {
-    $("csv-status").textContent = e.message;
-  }
-}
+const pokazBaze = () => { $("baza").hidden = !state.meta.invoice_count; };
 
 // ---------------------------------------------------------------- zdarzenia
 function bind() {
@@ -634,8 +693,9 @@ function bind() {
     } else if (ev.key === "Escape") { state.searchHits = []; renderSearch(); }
   });
   $("search").addEventListener("blur", () => { state.searchHits = []; renderSearch(); });
-  $("btn-open-link").addEventListener("click", openInvoiceLink);
 
+  $("pdf-empty").addEventListener("click", () => $("file-input").click());
+  for (const typ of ["input", "change"]) document.querySelector(".form-col").addEventListener(typ, odswiezWidok);
   $("refundacja").addEventListener("input", togglePaymentForm);
   for (const el of document.querySelectorAll(".amount")) el.addEventListener("blur", () => normalizeAmount(el));
   $("btn-sum").addEventListener("click", () => { recalcTotal(true); setStatus(`Przeliczono sumę: ${state.zaksAuto} zł`); });
@@ -647,9 +707,8 @@ function bind() {
   $("btn-print").addEventListener("click", () => state.resultUrl && window.open(state.resultUrl, "_blank"));
 
   $("btn-settings").addEventListener("click", () => openSettings().catch((e) => setStatus(e.message, "error")));
-  $("settings-form").addEventListener("submit", saveSettings);
-  $("btn-settings-cancel").addEventListener("click", () => $("settings").close());
-  $("btn-sync").addEventListener("click", () => csvAction(sendJSON("/api/invoices/sync", "POST", {})));
+  bindSettings();
+  $("btn-sync").addEventListener("click", pobierzArkusz);
   $("btn-open-sheet").addEventListener("click", () => {
     const url = $("s-arkusz").value.trim();
     if (/^https:\/\//i.test(url)) window.open(url, "_blank", "noopener");
@@ -671,6 +730,7 @@ async function init() {
     await loadMeta();
     buildCategories();
     applyDefaults();
+    pokazBaze();
     recalcTotal();
     openFromZiher();
     initModele();
