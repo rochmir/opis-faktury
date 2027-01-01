@@ -27,6 +27,10 @@ Zalogowany użytkownik pobiera je ze strony `/rozszerzenie`, razem z instrukcją
 - Firefox: do zamknięcia przeglądarki albo na stałe po podpisaniu paczki w Mozilli.
 - Stary skrypt w Tampermonkey trzeba wyłączyć, inaczej przyciski pojawią się dwa razy.
 
+## Agenci AI
+
+Strona udostępnia narzędzia przez WebMCP, więc agent (np. Claude Code) może wypełnić formularz i wygenerować opis w Twojej zalogowanej karcie: [docs/agenci-ai.md](docs/agenci-ai.md).
+
 ## Co dzieje się z danymi
 
 | Dane | Gdzie |

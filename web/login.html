@@ -10,15 +10,9 @@
 </head>
 <body>
   <div class="login-wrap">
-    <div class="card login-card">
+    <div class="login-card">
       <img src="/icon.png" alt="">
       <h1>VATra</h1>
-
-      <div class="login-tabs" role="tablist">
-        <button type="button" data-view="login" class="active">Logowanie</button>
-        <button type="button" data-view="register">Załóż konto</button>
-        <button type="button" data-view="reset">Nie pamiętam hasła</button>
-      </div>
 
       <form id="login-form" data-view="login">
         <label for="email">E-mail</label>
@@ -46,6 +40,13 @@
         <input id="p-email" type="email" autocomplete="username" required>
         <button class="primary" type="submit">Poproś o nowe hasło</button>
       </form>
+
+      <!-- Aktywna zakładka (class active) jest ukryta w CSS: w widoku logowania znika „Mam już konto”. -->
+      <div class="login-tabs">
+        <button type="button" data-view="login" class="active">Mam już konto</button>
+        <button type="button" data-view="register">Załóż konto</button>
+        <button type="button" data-view="reset">Nie pamiętam hasła</button>
+      </div>
 
       <div id="captcha" class="captcha"></div>
       <p class="status" id="login-msg"></p>

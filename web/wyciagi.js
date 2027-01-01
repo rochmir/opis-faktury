@@ -1,44 +1,90 @@
 "use strict";
 // Wyciągi bankowe (PDF) a książka ZiHeR. Wszystko w pamięci tej karty.
 
-const W = { wyciagi: [], ksiazka: null, wynik: null, zajete: false };
+const W = { wyciagi: [], ksiazka: null, wynik: null, zajete: false, zapisuje: false, dobierzRok: false, kolejka: Promise.resolve(), czeka: 0 };
 const wyciagModul = () => import("/static/wyciag.mjs");
 
 const wStatus = (tekst, cls = "") => statusIn("w-status", tekst, cls);
 
 async function otworzWyciagi() {
+  pokazKsiazke();
   $("wyciagi").showModal();
   const jest = await maRozszerzenie();
   $("w-brak-rozszerzenia").hidden = jest;
-  if (jest) await wczytajListe();
+  if (jest && !W.zajete) await pracuj(() => przelicz({ lista: true }));
+  pokazKsiazke(jest);
 }
 
-const wybor = () => `${$("w-jednostka").value}:${$("w-rok").value}`;
+const pokazKsiazke = (jest = true) => { $("w-ksiazka").hidden = !jest || !$("w-jednostka").options.length; };
 
-async function wczytajListe(jednostka) {
-  if (W.zajete) return;
+const wybor = () => `${$("w-jednostka").value}:${$("w-rok").value}`;
+const zapamietaj = () => { try { localStorage.setItem("w-ksiazka", wybor()); } catch {} };
+
+// Jedna robota naraz: kolejne czekają, a kontrolki są wyłączone do końca ostatniej.
+function pracuj(robota) {
+  zajmij(true);
+  const p = W.kolejka.then(robota).finally(() => zajmij(false));
+  W.kolejka = p.catch(() => {});
+  return p;
+}
+
+// Jedyna droga do porównania: (lista książek) → rok z wyciągów → porównanie, gdy jest co porównać.
+async function przelicz({ lista = false, jednostka, bledy = [] } = {}) {
+  let blad = "", bezListy = false;
+  if (lista) try { await pobierzListe(jednostka); } catch (e) { blad = e.message; bezListy = true; }
+  if (!blad) try {
+    dobierzRok();
+    if (!W.wynik && W.wyciagi.length && $("w-jednostka").value && $("w-rok").value) await porownaj();
+  } catch (e) { blad = e.message; }
+  pokazKsiazke();
+  const tekst = [...bledy, blad].filter(Boolean).join("\n");
+  wStatus(tekst, tekst ? "error" : "");
+  // bez listy nie widać „Odśwież”, więc ponowienie musi być przy komunikacie
+  if (bezListy && $("w-ksiazka").hidden) $("w-status").append(" ", el("button", { type: "button", onclick: odswiez }, "Spróbuj ponownie"));
+}
+
+async function pobierzListe(jednostka) {
   const poprzedni = wybor();
   let cel = poprzedni;
   if (cel === ":") try { cel = localStorage.getItem("w-ksiazka") || cel; } catch {}
   const [celJednostka, celRok] = cel.split(":");
-  zajmij(true);
   wStatus("Pobieram listę książek z ZiHeR…");
   try {
     const lista = await rozszerzenie("ksiazki", { jednostka: jednostka || celJednostka || undefined });
-    if (!lista.jednostki) throw new Error("Masz starszą wersję rozszerzenia ZiHeR. Pobierz nową (ustawienia → Rozszerzenie ZiHeR).");
+    if (!lista.jednostki) throw new Error("Masz starszą wersję rozszerzenia ZiHeR. Pobierz nową (Ustawienia → Ogólne).");
     $("w-jednostka").replaceChildren(...lista.jednostki.map((j) => new Option(j.nazwa, j.id)));
     $("w-jednostka").value = lista.jednostka;
     $("w-rok").replaceChildren(...lista.lata.map((r) => new Option(r, r)));
     if (lista.lata.includes(Number(celRok))) $("w-rok").value = celRok;
-    wStatus("");
+    else W.dobierzRok = true;
   } catch (e) {
     // lata poprzedniej jednostki nie mogą zostać przy nowej
     if (jednostka) $("w-rok").replaceChildren();
-    wStatus(e.message, "error");
+    throw e;
   } finally {
-    zajmij(false);
-    if (wybor() !== poprzedni || jednostka) uniewaznij();
+    if (wybor() !== poprzedni) uniewaznij();
   }
+}
+
+// lata, które obejmują wczytane wyciągi
+function lataWyciagow() {
+  const od = W.wyciagi.map((w) => w.od).sort()[0].slice(0, 4);
+  const doRoku = W.wyciagi.map((w) => w.do).sort().at(-1).slice(0, 4);
+  return [od, doRoku];
+}
+
+// Po dodaniu wyciągów rok wybiera się sam; ręczny wybór go nie nadpisuje.
+function dobierzRok() {
+  if (!W.dobierzRok || !W.wyciagi.length) return;
+  const [od, doRoku] = lataWyciagow();
+  const pasuje = (r) => r >= od && r <= doRoku;
+  const lata = [...$("w-rok").options].map((o) => o.value).filter(pasuje).sort();
+  if (!lata.length) return;
+  W.dobierzRok = false;
+  if (pasuje($("w-rok").value)) return;
+  $("w-rok").value = lata.at(-1);
+  zapamietaj();
+  uniewaznij();
 }
 
 // wynik dotyczy innej książki niż wybrana: nie wolno go zatwierdzić
@@ -47,15 +93,15 @@ function uniewaznij() {
   pokazWynik();
 }
 
-function wybranoKsiazke() {
-  try { localStorage.setItem("w-ksiazka", wybor()); } catch {}
+function odswiez() {
   uniewaznij();
-  wStatus("");
+  return pracuj(() => przelicz({ lista: true }));
 }
 
 async function dodajWyciagi(wybrane) {
   const [{ czytajWyciag }, { czyZip, pdfyZZip }] = await Promise.all([wyciagModul(), import("/static/zip.mjs")]);
   const bledy = [], pliki = [];
+  let dodane = 0;
   wStatus("Czytam wyciągi…");
   for (const plik of wybrane) {
     if (!czyZip(plik)) { pliki.push(plik); continue; }
@@ -70,41 +116,43 @@ async function dodajWyciagi(wybrane) {
       const { strony } = await pdfContent(plik);
       const w = czytajWyciag(strony);
       W.wyciagi = [...W.wyciagi.filter((x) => x.nr !== w.nr || x.konto !== w.konto), w];
+      dodane++;
     } catch (e) { bledy.push(`${plik.name}: ${e.message}`); }
   }
   const n = W.wyciagi.reduce((s, w) => s + w.operacje.length, 0);
-  $("w-pliki-opis").textContent = W.wyciagi.length ? `Wyciągi: ${W.wyciagi.map((w) => w.nr).join(", ")} (operacji: ${n})` : "Brak wyciągów (PKO)";
-  W.wynik = null;
-  pokazWynik();
-  wStatus(bledy.join("\n"), "error");
+  $("w-pliki-opis").textContent = W.wyciagi.length ? `Wyciągi: ${W.wyciagi.map((w) => w.nr).join(", ")} (operacji: ${n})` : "";
+  if (dodane) { W.dobierzRok = true; uniewaznij(); }
+  // lista mogła się wcześniej nie pobrać
+  const lista = !$("w-jednostka").options.length && await maRozszerzenie();
+  await przelicz({ lista, bledy });
 }
 
 async function porownaj() {
-  if (W.zajete) return;
-  if (!W.wyciagi.length) { wStatus("Najpierw wybierz wyciągi (PDF albo ZIP).", "error"); return; }
   const [jednostka, rok] = [$("w-jednostka").value, $("w-rok").value];
-  if (!jednostka || !rok) { wStatus("Najpierw wybierz książkę z ZiHeR (potrzebne jest rozszerzenie).", "error"); return; }
-  zajmij(true);
   wStatus("Pobieram książkę z ZiHeR…");
-  try {
-    const [{ polaczWyciagi }, { uzgodnij, ustawKategorie }] = await Promise.all([wyciagModul(), import("/static/uzgodnienie.mjs")]);
-    const polaczone = polaczWyciagi(W.wyciagi);
-    const [od, doRoku] = [polaczone.okres.od, polaczone.okres.do].map((d) => d.slice(0, 4));
-    if (rok < od || rok > doRoku) throw new Error(`Wyciągi są za ${od === doRoku ? od : `${od}–${doRoku}`}, a wybrana książka za ${rok}. Wybierz właściwy rok.`);
-    const [ksiazka, druzyna] = await Promise.all([rozszerzenie("ksiazka", { jednostka, rok }), getJSON("/api/druzyna")]);
-    W.ksiazka = ksiazka;
-    W.ustawKategorie = ustawKategorie;
-    W.stawki = druzyna.skladki[ksiazka.rok] || null;
-    W.polaczone = polaczone;
-    W.wynik = uzgodnij({ ksiazka, operacje: polaczone.operacje, okres: polaczone.okres, stawki: W.stawki });
-    wStatus("");
-    pokazWynik();
-  } catch (e) { wStatus(e.message, "error"); } finally { zajmij(false); }
+  const [{ polaczWyciagi }, { uzgodnij, ustawKategorie }] = await Promise.all([wyciagModul(), import("/static/uzgodnienie.mjs")]);
+  const polaczone = polaczWyciagi(W.wyciagi);
+  const [od, doRoku] = lataWyciagow();
+  if (rok < od || rok > doRoku) {
+    const za = od === doRoku ? od : `${od}–${doRoku}`;
+    const brak = ![...$("w-rok").options].some((o) => o.value >= od && o.value <= doRoku);
+    throw new Error(brak ? `Wyciągi są za ${za}, a ta jednostka nie ma książki za ${za}.` : `Wyciągi są za ${za}, a wybrana książka za ${rok}. Wybierz właściwy rok.`);
+  }
+  const [ksiazka, druzyna] = await Promise.all([rozszerzenie("ksiazka", { jednostka, rok }), getJSON("/api/druzyna")]);
+  W.ksiazka = ksiazka;
+  W.ustawKategorie = ustawKategorie;
+  W.stawki = druzyna.skladki[ksiazka.rok] || null;
+  W.polaczone = polaczone;
+  W.wynik = uzgodnij({ ksiazka, operacje: polaczone.operacje, okres: polaczone.okres, stawki: W.stawki });
+  pokazWynik();
 }
 
+// Licznik: koniec jednej roboty nie może odblokować kontrolek, póki trwa druga (np. AI po ponownym otwarciu okna).
 function zajmij(tak) {
-  W.zajete = tak;
-  for (const id of ["btn-w-porownaj", "btn-w-pliki", "w-jednostka", "w-rok", "btn-w-odswiez", "btn-w-zatwierdz", "btn-w-ai"]) $(id).disabled = tak;
+  W.czeka += tak ? 1 : -1;
+  W.zajete = W.czeka > 0;
+  for (const id of ["btn-w-pliki", "w-jednostka", "w-rok", "btn-w-odswiez", "btn-w-ai"]) $(id).disabled = W.zajete;
+  odswiezPrzycisk();
 }
 
 // ---------------------------------------------------------------- wynik
@@ -138,6 +186,13 @@ function polaNowego(z) {
     ? [el("optgroup", { label: "Wydatki" }, ...opcje(wydatki, "wydatek")), el("optgroup", { label: "Wpływy (kwota ujemna)" }, ...opcje(wplywy, "wplyw"))]
     : opcje(wplywy, "wplyw")));
   wybor.value = `${z.wydatek ? "wydatek" : "wplyw"}:${nazwy[0]}`;
+  // żadna kategoria nie pasuje: pokaż to od razu, nie dopiero po „Zatwierdź”
+  if (wybor.selectedIndex < 0) {
+    wybor.prepend(Object.assign(new Option("wybierz kategorię", ""), { disabled: true }));
+    wybor.selectedIndex = 0;
+    wybor.setAttribute("aria-invalid", "true");
+    wybor.addEventListener("change", () => wybor.removeAttribute("aria-invalid"));
+  }
   box.append(wybor);
   return box;
 }
@@ -161,6 +216,9 @@ function wierszZmiany(z) {
   if (z.stan) dlaczego.append(el("div", { className: STANY[z.stan][1] }, STANY[z.stan][0]));
   if (z.blad) dlaczego.append(el("div", { className: "error", role: "alert" }, z.blad));
   tr.append(dlaczego);
+  // błąd wiersza znika, gdy tylko ktoś go poprawia
+  const poprawiono = () => { z.blad = ""; dlaczego.querySelector("[role=alert]")?.remove(); };
+  for (const typ of ["input", "change"]) tr.querySelector(".w-nowy")?.addEventListener(typ, poprawiono);
   return tr;
 }
 
@@ -182,17 +240,22 @@ function pokazWynik() {
   const w = W.wynik;
   $("w-wynik").replaceChildren();
   $("btn-w-ai").hidden = !w || !w.zmiany.some((z) => !z.stan && (z.rodzaj === "dodaj" || z.kandydaci));
-  $("btn-w-zatwierdz").hidden = !w;
+  $("btn-w-zatwierdz").hidden = !w || !w.zmiany.some((z) => !z.stan && z.rodzaj !== "uwaga");
+  $("w-foot").hidden = $("btn-w-ai").hidden && $("btn-w-zatwierdz").hidden;
+  odswiezPrzycisk();
   if (!w) return;
   const kafel = (opis, tekst, cls = "") => el("div", { className: "stat-tile" }, el("div", { className: `v ${cls}` }, tekst), el("div", { className: "l" }, opis));
   const jakie = (r) => w.zmiany.filter((z) => z.rodzaj === r);
   const dzien = W.polaczone.okres.do;
   $("w-wynik").append(
-    el("div", { className: "stat-tiles" }, kafel(`Książka na ${dzien}`, zlW(w.saldo.ksiazka)), kafel(`Bank na ${dzien}`, zlW(w.saldo.bank)),
-      kafel("Różnica", zlW(w.saldo.roznica), w.saldo.roznica ? "error" : "ok")),
+    // null = brak operacji w tym roku, to nie jest „zgadza się”
+    el("div", { className: "stat-tiles" }, ...(w.saldo.roznica === 0
+      ? [el("div", { className: "stat-tile ok" }, `Książka zgadza się z bankiem: ${zlW(w.saldo.bank)} na ${dzien}`)]
+      : [kafel(`Książka na ${dzien}`, zlW(w.saldo.ksiazka)), kafel(`Bank na ${dzien}`, zlW(w.saldo.bank)),
+        kafel("Różnica", zlW(w.saldo.roznica), w.saldo.roznica ? "error" : "ok")])),
     ...lista("Uwagi do wyciągów", [...W.polaczone.luki,
-      ...(W.stawki ? [] : [`Brak podziału składki na rok ${W.ksiazka.rok}. Ustaw go w: ustawienia → Ustawienia drużyny.`])]),
-    ...(w.zmiany.length ? [] : [el("p", { className: "ok" }, "Książka zgadza się z wyciągami. Nie ma czego poprawiać.")]),
+      ...(W.stawki ? [] : [`Brak podziału składki na rok ${W.ksiazka.rok}. Ustaw go w: Ustawienia → Składki.`])]),
+    ...(w.zmiany.length ? [] : [el("p", { className: "ok" }, w.saldo.roznica === 0 ? "Nie ma czego poprawiać." : "Książka zgadza się z wyciągami. Nie ma czego poprawiać.")]),
     ...grupa("Poprawki we wpisach", jakie("zmien"), ["Poz.", "Operacja", "Było → jest", "Dlaczego"], true),
     ...grupa("Brakujące wpisy", jakie("dodaj"), ["Poz.", "Operacja", "Nowy wpis", "Dlaczego"], true),
     ...grupa("Do sprawdzenia ręcznie", jakie("uwaga"), ["Poz.", "Operacja", "Dlaczego"], false),
@@ -200,12 +263,12 @@ function pokazWynik() {
       .map((z) => `${z.operacje[0].data}, ${zlW(z.operacje[0].kwota)}: rozlicz do ${z.termin}.`)),
     ...lista("Możliwe podwójne faktury", w.duplikaty.map((d) => `${d.numer}, ${zlW(d.suma)}: poz. ${d.lp.join(", ")}.`)),
     ...lista("Do uzupełnienia w książce", w.braki.map((b) => `poz. ${b.lp}: ${b.czego.join("; ")}.`)));
-  odswiezPrzycisk();
 }
 
 function odswiezPrzycisk() {
-  const n = W.wynik.zmiany.filter((z) => z.wybrane && !z.stan).length;
-  $("btn-w-zatwierdz").textContent = n ? `Zatwierdź zaznaczone (${n})` : "Zatwierdź zaznaczone";
+  const n = W.wynik?.zmiany.filter((z) => z.wybrane && !z.stan).length || 0;
+  $("btn-w-zatwierdz").textContent = `Zatwierdź zaznaczone (${n})`;
+  $("btn-w-zatwierdz").disabled = W.zajete || !n;
 }
 
 // ---------------------------------------------------------------- zapis do ZiHeR
@@ -227,6 +290,7 @@ async function zatwierdz() {
   }
   if (wybrane.some((z) => z.blad)) { pokazWynik(); wStatus("Popraw zaznaczone wpisy z błędem. Nic nie zapisano.", "error"); return; }
   zajmij(true);
+  W.zapisuje = true;
   let zapisane = 0, przerwane = "";
   // Najpierw poprawki: dopisanie przesuwa l.p.
   for (const z of [...wybrane.filter((x) => x.rodzaj === "zmien"), ...wybrane.filter((x) => x.rodzaj === "dodaj")]) {
@@ -239,15 +303,21 @@ async function zatwierdz() {
       if (z.stan === "zapisano") zapisane++;
     } catch (e) { z.blad = przerwane = e.message; break; }
   }
+  W.zapisuje = false;
   zajmij(false);
   const konflikty = wybrane.filter((z) => z.stan === "konflikt").length;
   if (przerwane || konflikty) {
     pokazWynik();
-    wStatus(`Zapisano ${zapisane} z ${wybrane.length}.${konflikty ? ` Zmienione w międzyczasie w ZiHeR: ${konflikty}, kliknij „Porównaj”.` : ""}${przerwane ? ` Przerwano: ${przerwane} Reszta nadal jest zaznaczona, możesz zatwierdzić ponownie.` : ""}`, "error");
+    wStatus(`Zapisano ${zapisane} z ${wybrane.length}.${konflikty ? ` Zmienione w międzyczasie w ZiHeR: ${konflikty}, kliknij „Odśwież”.` : ""}${przerwane ? ` Przerwano: ${przerwane} Reszta nadal jest zaznaczona, możesz zatwierdzić ponownie.` : ""}`, "error");
     return;
   }
-  await porownaj();
-  if (!$("w-status").textContent) wStatus(`Zapisano w ZiHeR: ${zapisane}. Książka wczytana ponownie.`, "ok");
+  pokazWynik();   // gdyby ponowne wczytanie padło, zapisane wiersze nie mogą dalej wyglądać na niezapisane
+  await pracuj(async () => {
+    try {
+      await porownaj();
+      wStatus(`Zapisano w ZiHeR: ${zapisane}. Książka wczytana ponownie.`, "ok");
+    } catch (e) { wStatus(`Zapisano w ZiHeR: ${zapisane}. ${e.message}`, "error"); }
+  });
 }
 
 // ---------------------------------------------------------------- podgląd tego, co idzie do AI (też dla faktur, items.js)
@@ -290,7 +360,11 @@ async function podgladWysylki(model, tekst, opcje, uwaga = "") {
 async function zaproponujAi() {
   const modele = await pobierzModele();
   const model = modele.modele.find((m) => m.id === modele.zadania.wyciagi);
-  if (!model) { wStatus("Wybierz model do wyciągów: ustawienia → Modele AI i klucze. Wspólny klucz nie obsługuje wyciągów.", "error"); return; }
+  if (!model) {
+    wStatus("Wybierz model do wyciągów. Wspólny klucz nie obsługuje wyciągów. ", "error");
+    $("w-status").append(el("button", { type: "button", onclick: () => openSettings().then(() => $("btn-modele").click()).catch((e) => wStatus(e.message, "error")) }, "Ustawienia → Modele AI"));
+    return;
+  }
   const utajniacz = modele.modele.find((m) => m.id === modele.zadania.utajnianie && m.lokalny);
   const [{ zapytanie, odczytaj }, { odkryj }, { wskazDane }] = await Promise.all([
     import("/static/aiwyciag.mjs"), import("/static/ukryj.mjs"), import("/static/utajnij.mjs")]);
@@ -326,6 +400,7 @@ async function zaproponujAi() {
       if (prop.opis) z.jest.opis = odkryj(prop.opis, mapa).slice(0, 250);
       const nazwy = Object.keys(z.jest.kwoty);
       if (prop.kategoria && nazwy.length === 1) W.ustawKategorie(z, prop.kategoria, prop.wydatek);
+      z.blad = "";
       z.ai = "Opis i kategoria od AI, sprawdź przed zatwierdzeniem.";
     }
     pokazWynik();
@@ -338,16 +413,29 @@ async function zaproponujAi() {
 
 function initWyciagi() {
   const blad = (e) => wStatus(e.message, "error");
+  $("wyciagi").blokada = () => W.zapisuje;
   $("btn-wyciagi").addEventListener("click", otworzWyciagi);
   $("btn-w-pliki").addEventListener("click", () => $("w-pliki").click());
-  $("w-pliki").addEventListener("change", (ev) => { dodajWyciagi([...ev.target.files]).catch(blad); ev.target.value = ""; });
-  $("btn-w-porownaj").addEventListener("click", porownaj);
-  $("w-jednostka").addEventListener("change", async () => {
-    await wczytajListe($("w-jednostka").value);
-    if ($("w-rok").value) try { localStorage.setItem("w-ksiazka", wybor()); } catch {}
+  $("w-pliki").addEventListener("change", (ev) => {
+    const pliki = [...ev.target.files];
+    ev.target.value = "";
+    pracuj(() => dodajWyciagi(pliki)).catch(blad);
   });
-  $("w-rok").addEventListener("change", wybranoKsiazke);
-  $("btn-w-odswiez").addEventListener("click", () => wczytajListe());
+  $("w-jednostka").addEventListener("change", () => {
+    const jednostka = $("w-jednostka").value;
+    uniewaznij();
+    pracuj(async () => {
+      await przelicz({ lista: true, jednostka });
+      if ($("w-rok").value) zapamietaj();
+    }).catch(blad);
+  });
+  $("w-rok").addEventListener("change", () => {
+    W.dobierzRok = false;
+    zapamietaj();
+    uniewaznij();
+    pracuj(() => przelicz()).catch(blad);
+  });
+  $("btn-w-odswiez").addEventListener("click", () => odswiez().catch(blad));
   $("btn-w-zatwierdz").addEventListener("click", () => zatwierdz().catch(blad));
   $("btn-w-ai").addEventListener("click", () => zaproponujAi().catch(blad));
 }

@@ -325,7 +325,7 @@ function showPdf(which) {
   $("pdf-frame").hidden = !url;
   $("pdf-empty").hidden = layout || !!url;
   $("receipt-layout").hidden = !layout;
-  if (url) $("pdf-frame").src = url;
+  if (url) $("pdf-frame").src = `${url}#navpanes=0`;
   else $("pdf-frame").removeAttribute("src");
   if (layout) layoutReceipts();
 }

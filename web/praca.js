@@ -14,11 +14,11 @@ function praca(tytul, { host = null, stop = true } = {}) {
   const start = Date.now();
   let etapOd = start, obecny = "", zegar = 0;
   const teraz = el("span", { role: "status" }), czas = el("span", { className: "praca-czas", ariaHidden: "true" });
-  const zrobione = el("ol", {}), dlugo = el("p", { className: "small muted", hidden: true }, "Trwa dłużej niż zwykle, ale nadal działa.");
+  const zrobione = el("ol", {}), naglowek = el("strong", {}, tytul), dlugo = el("p", { className: "small muted", hidden: true }, "Trwa dłużej niż zwykle, ale nadal działa.");
   const przycisk = el("button", { type: "button", hidden: !stop, onclick: () => przerwanie.abort(new Error("Zatrzymano.")) }, "Zatrzymaj");
   const krecik = el("span", { className: "praca-krecik", ariaHidden: "true" });
   const panel = el("section", { className: `praca${host ? "" : " dolna"}`, ariaLabel: tytul },
-    el("div", { className: "praca-glowa" }, krecik, el("strong", {}, tytul), czas, przycisk), zrobione, el("p", { className: "praca-teraz" }, teraz), dlugo);
+    el("div", { className: "praca-glowa" }, krecik, naglowek, czas, przycisk), zrobione, el("p", { className: "praca-teraz" }, teraz), dlugo);
   if (!host) { panelDolny?.remove(); panelDolny = panel; }
   (host || document.body).append(panel);
 
@@ -48,6 +48,7 @@ function praca(tytul, { host = null, stop = true } = {}) {
       clearInterval(zegar);
       if (host || !tekst) { panel.remove(); return; }
       krecik.remove(); zrobione.remove(); dlugo.remove();
+      naglowek.textContent = cls === "ok" ? "Gotowe" : cls === "error" ? "Nie udało się" : tytul;
       panel.classList.add("koniec", cls || "zwykla");
       czas.textContent = czasTekst(Date.now() - start);
       teraz.textContent = tekst;

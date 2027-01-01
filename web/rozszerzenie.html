@@ -10,9 +10,8 @@
 </head>
 <body>
   <main class="login-wrap">
-    <article class="card">
+    <article class="rozszerzenie">
       <h1>Rozszerzenie do przeglądarki</h1>
-      <p>Rozszerzenie pomaga przenosić opisy faktur między tą aplikacją a ZiHeR-em. Poniżej znajdziesz krótką instrukcję instalacji.</p>
 
       <p>
         <a class="button primary" href="/rozszerzenie.zip">Pobierz rozszerzenie</a>
@@ -20,47 +19,38 @@
 
       <section>
         <h2>Instalacja w Chrome lub Edge</h2>
-        <p class="notice small">Uwaga: adresy zaczynające się od <code>chrome://</code> (i <code>edge://</code>) nie działają jako zwykłe linki — trzeba je wpisać ręcznie w pasku adresu przeglądarki.</p>
         <ol>
-          <li>Pobierz plik ZIP za pomocą przycisku „Pobierz rozszerzenie” powyżej.</li>
-          <li>Rozpakuj plik ZIP do stałego folderu na komputerze (takiego, którego nie będziesz usuwać ani przenosić).</li>
-          <li>Wpisz ręcznie w pasku adresu przeglądarki <code>chrome://extensions</code> (w Chrome) albo <code>edge://extensions</code> (w Edge) i naciśnij Enter.</li>
-          <li>Włącz przełącznik „Tryb dewelopera”.</li>
-          <li>Kliknij przycisk „Załaduj rozpakowane”.</li>
-          <li>Wskaż rozpakowany folder z rozszerzeniem.</li>
+          <li>Rozpakuj pobrany plik ZIP do stałego folderu, którego nie będziesz przenosić.</li>
+          <li>Wpisz w pasku adresu <code>chrome://extensions</code> (w Edge: <code>edge://extensions</code>) i naciśnij Enter. Tych adresów nie da się kliknąć, trzeba je wpisać ręcznie.</li>
+          <li>Włącz „Tryb dewelopera”.</li>
+          <li>Kliknij „Załaduj rozpakowane” i wskaż rozpakowany folder.</li>
         </ol>
       </section>
 
-      <section>
-        <h2>Jak zaktualizować rozszerzenie</h2>
+      <details>
+        <summary>Firefox</summary>
         <ol>
-          <li>Pobierz nowy plik ZIP przyciskiem powyżej.</li>
-          <li>Rozpakuj go i podmień pliki w tym samym folderze, w którym już jest rozszerzenie.</li>
-          <li>Otwórz <code>chrome://extensions</code> lub <code>edge://extensions</code> (wpisz adres ręcznie) i kliknij ikonę odświeżania przy tym rozszerzeniu.</li>
-        </ol>
-      </section>
-
-      <section>
-        <h2>Instalacja w Firefox</h2>
-        <ol>
-          <li>Pobierz i rozpakuj plik ZIP.</li>
-          <li>Wpisz ręcznie w pasku adresu <code>about:debugging</code> i naciśnij Enter.</li>
-          <li>Wybierz „Ten Firefox”.</li>
-          <li>Kliknij „Tymczasowo wczytaj dodatek”.</li>
+          <li>Rozpakuj plik ZIP.</li>
+          <li>Wpisz w pasku adresu <code>about:debugging</code>, wybierz „Ten Firefox”, potem „Tymczasowo wczytaj dodatek”.</li>
           <li>Wskaż plik <code>manifest.json</code> w rozpakowanym folderze.</li>
         </ol>
-        <p class="muted small">W Firefox dodatek znika po zamknięciu przeglądarki, dopóki paczka nie jest podpisana przez Mozillę. Po ponownym uruchomieniu przeglądarki trzeba go wczytać jeszcze raz.</p>
-      </section>
+        <p class="muted small">W Firefox dodatek znika po zamknięciu przeglądarki i trzeba go wczytać ponownie.</p>
+      </details>
 
-      <section>
-        <h2>Do czego ma dostęp</h2>
-        <p>Rozszerzenie ma dostęp tylko do strony ZiHeR i do tej aplikacji. Nie zapisuje hasła.</p>
-      </section>
+      <details>
+        <summary>Aktualizacja</summary>
+        <ol>
+          <li>Pobierz nowy plik ZIP i rozpakuj go w ten sam folder.</li>
+          <li>W <code>chrome://extensions</code> (lub <code>edge://extensions</code>) kliknij ikonę odświeżania przy rozszerzeniu.</li>
+        </ol>
+      </details>
 
-      <section>
-        <h2>Masz starą wtyczkę w Tampermonkey?</h2>
-        <p class="notice small">Jeśli masz starą wtyczkę w Tampermonkey, wyłącz ją, żeby nie działały obie naraz.</p>
-      </section>
+      <details>
+        <summary>Stara wtyczka w Tampermonkey</summary>
+        <p class="small">Wyłącz ją, żeby nie działały obie naraz.</p>
+      </details>
+
+      <p class="small"><strong>Do czego ma dostęp:</strong> tylko do strony ZiHeR i tej aplikacji. Nie zapisuje hasła.</p>
     </article>
   </main>
 </body>

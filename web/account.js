@@ -78,6 +78,7 @@ function mailTemplate(kind, email, password) {
 }
 
 function showMail(kind, email, password) {
+  pokazKarte("ad-konta");   // gotowy e-mail jest w zakładce użytkowników
   if (!password) { hideMail(); return; }
   const { subject, body } = mailTemplate(kind, email, password);
   $("mail-title").textContent = kind === "reset" ? `Nowe hasło dla ${email}` : `Dane logowania dla ${email}`;
@@ -107,6 +108,26 @@ async function copyMail() {
   statusIn("admin-status", "Skopiowano treść maila.", "ok");
 }
 
+// Pusta lista: tabela (.table-wrap) znika, w tym samym miejscu zostaje jedno zdanie.
+function ustawPusta(body, pusta, tekst) {
+  const wrap = body.closest(".table-wrap");
+  let info = wrap.nextElementSibling;
+  if (!info?.classList.contains("pusta")) {
+    info = document.createElement("p");
+    info.className = "muted small pusta";
+    wrap.after(info);
+  }
+  info.textContent = tekst;
+  info.hidden = !pusta;
+  wrap.hidden = pusta;
+}
+
+// Formularz w <details data-zapis> po udanym zapisie (albo anulowaniu): zwiń i zdejmij oznaczenie zmian.
+function zapisanoForm(details) {
+  zapisane(details);
+  details.open = false;
+}
+
 function cell(text, cls = "") {
   const td = document.createElement("td");
   td.textContent = text;
@@ -124,15 +145,19 @@ function actionButton(label, handler, cls = "") {
 }
 
 // mail: {kind, password} — password to hasło wpisane ręcznie (puste = wygenerowane przez serwer).
+// Zwraca true, gdy akcja się udała (formularze po tym zwijają się).
 async function adminAction(fn, okText, mail = null) {
+  let ok = false;
   try {
     const result = await fn();
     if (mail && result && result.email) showMail(mail.kind, result.email, mail.password || result.password);
     statusIn("admin-status", okText, "ok");
+    ok = true;
   } catch (e) {
     statusIn("admin-status", e.message, "error");
   }
   await loadUsers();
+  return ok;
 }
 
 function askPassword(email) {
@@ -143,6 +168,7 @@ function askPassword(email) {
 async function loadUsers() {
   const list = await getJSON("/api/admin/users");
   const body = $("users-body");
+  ustawPusta(body, !list.length, "Brak użytkowników.");
   body.replaceChildren(...list.map((u) => {
     const tr = document.createElement("tr");
     if (u.status === "pending" || u.reset_requested) tr.className = "attention";
@@ -157,7 +183,7 @@ async function loadUsers() {
 
     const roleTd = document.createElement("td");
     const role = document.createElement("select");
-    role.append(new Option("user", "user"), new Option("admin", "admin"));
+    role.append(new Option("użytkownik", "user"), new Option("administrator", "admin"));
     role.value = u.role;
     role.addEventListener("change", () => adminAction(
       () => sendJSON(`/api/admin/users/${enc(u.email)}/role`, "PUT", { role: role.value }),
@@ -250,30 +276,23 @@ async function loadCatPending() {
   const items = r.items || [];
   catPending = r.stats && typeof r.stats.pending === "number" ? r.stats.pending : items.length;
   const body = $("cat-pending-body");
-  if (!items.length) {
+  ustawPusta(body, !items.length, "Nic nie czeka na sprawdzenie.");
+  body.replaceChildren(...items.map((p) => {
     const tr = document.createElement("tr");
-    const td = cell("Brak przypisań do weryfikacji.", "muted");
-    td.colSpan = 7;
-    tr.append(td);
-    body.replaceChildren(tr);
-  } else {
-    body.replaceChildren(...items.map((p) => {
-      const tr = document.createElement("tr");
-      tr.className = "attention";
-      const sel = catSelect(p.category);
-      const actions = document.createElement("td");
-      actions.className = "actions-cell";
-      actions.append(
-        actionButton("Zatwierdź", () => resolveCat(p, sel.value), "primary"),
-        actionButton("Odrzuć", () => resolveCat(p, null)),
-      );
-      const selTd = document.createElement("td");
-      selTd.append(sel);
-      tr.append(cell(p.name || ""), cell(catNameOf(p.category)), cell(p.user || ""),
-        cell(CAT_REASONS[p.reason] || p.reason || ""), cell(hintText(p.admin_hint)), selTd, actions);
-      return tr;
-    }));
-  }
+    tr.className = "attention";
+    const sel = catSelect(p.category);
+    const actions = document.createElement("td");
+    actions.className = "actions-cell";
+    actions.append(
+      actionButton("Zatwierdź", () => resolveCat(p, sel.value), "primary"),
+      actionButton("Odrzuć", () => resolveCat(p, null)),
+    );
+    const selTd = document.createElement("td");
+    selTd.append(sel);
+    tr.append(cell(p.name || ""), cell(catNameOf(p.category)), cell(p.user || ""),
+      cell(CAT_REASONS[p.reason] || p.reason || ""), cell(hintText(p.admin_hint)), selTd, actions);
+    return tr;
+  }));
   if (state.me) paintBadges();
 }
 
@@ -291,6 +310,7 @@ async function addCategoryLabel() {
   try {
     await sendJSON("/api/admin/categories", "POST", { name, category: $("ac-cat").value });
     $("ac-name").value = "";
+    zapisanoForm($("btn-add-cat").closest("details"));
     statusIn("cat-status", `Dodano: ${name} → ${catNameOf($("ac-cat").value)}.`, "ok");
   } catch (e) { statusIn("cat-status", e.message, "error"); }
   await loadCatPending().catch(() => {});
@@ -308,20 +328,23 @@ async function openAdmin() {
     resetBuyerForm();
     statusIn("buyer-status", "");
     try { await loadBuyers(); } catch (e) { statusIn("buyer-status", e.message, "error"); }
+    pokazKarte("ad-konta");
+    if (catPending > 0 && !(state.me.pending || state.me.reset_requests)) pokazKarte("ad-kategorie");
     $("admin").showModal();
   } catch (e) { setStatus(e.message, "error"); }
 }
 
-function addUser() {
+async function addUser() {
   const data = {
     email: $("n-email").value.trim(), unit: $("n-unit").value.trim(),
     role: $("n-role").value, password: $("n-password").value,
   };
-  adminAction(async () => {
+  const ok = await adminAction(async () => {
     const r = await sendJSON("/api/admin/users", "POST", data);
     for (const id of ["n-email", "n-unit", "n-password"]) $(id).value = "";
     return r;
   }, `Dodano ${data.email}.`, { kind: "welcome", password: data.password });
+  if (ok) zapisanoForm($("btn-add-user").closest("details"));
 }
 
 // ---------------------------------------------------------------- nabywcy
@@ -342,6 +365,7 @@ function editBuyer(b) {
   $("buyer-form-title").textContent = `Edytuj nabywcę: ${b.name}`;
   $("btn-buyer-save").textContent = "Zapisz zmiany";
   $("btn-buyer-cancel").hidden = false;
+  $("buyer-box").open = true;
   statusIn("buyer-status", "");
   $("b-name").focus();
 }
@@ -350,14 +374,7 @@ async function loadBuyers() {
   const r = await getJSON("/api/buyers");
   const items = r.items || [];
   const body = $("buyers-body");
-  if (!items.length) {
-    const tr = document.createElement("tr");
-    const td = cell("Brak nabywców.", "muted");
-    td.colSpan = 4;
-    tr.append(td);
-    body.replaceChildren(tr);
-    return;
-  }
+  ustawPusta(body, !items.length, "Brak nabywców.");
   body.replaceChildren(...items.map((b) => {
     const tr = document.createElement("tr");
     const actions = document.createElement("td");
@@ -379,6 +396,7 @@ async function saveBuyer() {
     const url = editing ? `/api/admin/buyers/${enc(editing)}` : "/api/admin/buyers";
     const saved = await sendJSON(url, editing ? "PUT" : "POST", data);
     resetBuyerForm();
+    zapisanoForm($("buyer-box"));
     statusIn("buyer-status", editing ? `Zapisano: ${saved.name}.` : `Dodano: ${saved.name}.`, "ok");
   } catch (e) { statusIn("buyer-status", e.message, "error"); return; }   // formularz zostaje, błąd widać przy nim
   await loadBuyers().catch((e) => statusIn("buyer-status", e.message, "error"));
@@ -416,7 +434,7 @@ function initAccount(me) {
     $("btn-mail-copy").addEventListener("click", copyMail);
     $("btn-add-cat").addEventListener("click", addCategoryLabel);
     $("btn-buyer-save").addEventListener("click", saveBuyer);
-    $("btn-buyer-cancel").addEventListener("click", () => { resetBuyerForm(); statusIn("buyer-status", ""); });
+    $("btn-buyer-cancel").addEventListener("click", () => { resetBuyerForm(); statusIn("buyer-status", ""); zapisanoForm($("buyer-box")); });
     for (const id of Object.values(BUYER_INPUTS)) {
       $(id).addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); saveBuyer(); } });
     }
