@@ -1,0 +1,258 @@
+"use strict";
+// Wyciągi bankowe (PDF) a książka ZiHeR. Wszystko w pamięci tej karty.
+
+const W = { wyciagi: [], ksiazka: null, wynik: null, zajete: false };
+const wyciagModul = () => import("/static/wyciag.mjs");
+
+const wStatus = (tekst, cls = "") => statusIn("w-status", tekst, cls);
+
+async function otworzWyciagi() {
+  $("wyciagi").showModal();
+  const jest = await maRozszerzenie();
+  $("w-brak-rozszerzenia").hidden = jest;
+  if (!jest || $("w-ksiazka").options.length) return;
+  wStatus("Pobieram listę książek z ZiHeR…");
+  try {
+    const ksiazki = (await rozszerzenie("ksiazki")).filter((k) => k.bank).sort((a, b) => b.rok - a.rok);
+    $("w-ksiazka").replaceChildren(...ksiazki.map((k) => new Option(`${k.rok} · ${k.jednostka}`, k.id)));
+    wStatus(ksiazki.length ? "" : "Nie widzę w ZiHeR książki bankowej.", "error");
+  } catch (e) { wStatus(e.message, "error"); }
+}
+
+async function dodajWyciagi(pliki) {
+  const { czytajWyciag } = await wyciagModul();
+  const bledy = [];
+  wStatus("Czytam wyciągi…");
+  for (const plik of pliki) {
+    try {
+      const { strony } = await pdfContent(plik);
+      const w = czytajWyciag(strony);
+      W.wyciagi = [...W.wyciagi.filter((x) => x.nr !== w.nr || x.konto !== w.konto), w];
+    } catch (e) { bledy.push(`${plik.name}: ${e.message}`); }
+  }
+  const n = W.wyciagi.reduce((s, w) => s + w.operacje.length, 0);
+  $("w-pliki-opis").textContent = W.wyciagi.length ? `Wyciągi: ${W.wyciagi.map((w) => w.nr).join(", ")} (operacji: ${n})` : "Brak wyciągów (PKO)";
+  W.wynik = null;
+  pokazWynik();
+  wStatus(bledy.join("\n"), "error");
+}
+
+async function porownaj() {
+  if (W.zajete) return;
+  if (!W.wyciagi.length) { wStatus("Najpierw wybierz wyciągi w PDF.", "error"); return; }
+  const id = $("w-ksiazka").value;
+  if (!id) { wStatus("Najpierw wybierz książkę z ZiHeR (potrzebne jest rozszerzenie).", "error"); return; }
+  zajmij(true);
+  wStatus("Pobieram książkę z ZiHeR…");
+  try {
+    const [{ polaczWyciagi }, { uzgodnij }] = await Promise.all([wyciagModul(), import("/static/uzgodnienie.mjs")]);
+    const polaczone = polaczWyciagi(W.wyciagi);
+    const [ksiazka, druzyna] = await Promise.all([rozszerzenie("ksiazka", { id }), getJSON("/api/druzyna")]);
+    W.ksiazka = ksiazka;
+    W.stawki = druzyna.skladki[ksiazka.rok] || null;
+    W.polaczone = polaczone;
+    W.wynik = uzgodnij({ ksiazka, operacje: polaczone.operacje, okres: polaczone.okres, stawki: W.stawki });
+    wStatus("");
+    pokazWynik();
+  } catch (e) { wStatus(e.message, "error"); } finally { zajmij(false); }
+}
+
+function zajmij(tak) {
+  W.zajete = tak;
+  for (const id of ["btn-w-porownaj", "btn-w-pliki", "btn-w-zatwierdz", "btn-w-ai"]) $(id).disabled = tak;
+}
+
+// ---------------------------------------------------------------- wynik
+const zlW = (g) => (g === null ? "–" : `${fmt(g / 100)} zł`);
+const kwotyTekst = (kwoty) => Object.entries(kwoty).map(([n, g]) => `${n} ${fmt(g / 100)}`).join(", ");
+const POLA = { data: "Data", opis: "Opis", numer: "Numer", kwoty: "Kwoty" };
+
+function roznice(z) {
+  const box = el("div", {});
+  for (const [pole, nazwa] of Object.entries(POLA)) {
+    const tekst = (w) => (pole === "kwoty" ? kwotyTekst(w.kwoty) : w[pole]);
+    if (tekst(z.bylo) === tekst(z.jest)) continue;
+    box.append(el("div", {}, el("span", { className: "muted" }, `${nazwa}: `), el("del", {}, tekst(z.bylo) || "(puste)"), " → ", el("ins", {}, tekst(z.jest))));
+  }
+  return box;
+}
+
+function polaNowego(z) {
+  const pole = (klucz, opis, max) => el("input", { value: z.jest[klucz], maxLength: max, ariaLabel: opis, title: opis, oninput: (ev) => { z.jest[klucz] = ev.target.value; } });
+  const box = el("div", { className: "w-nowy" }, pole("opis", "Opis wpisu", 250), pole("numer", "Numer dokumentu", 60));
+  const nazwy = Object.keys(z.jest.kwoty);
+  if (nazwy.length > 1) return (box.append(el("span", { className: "small" }, kwotyTekst(z.jest.kwoty))), box);
+  const lista = z.wydatek ? W.ksiazka.kategorie.wydatki : W.ksiazka.kategorie.wplywy;
+  const wybor = el("select", { ariaLabel: "Kategoria", onchange: (ev) => { z.jest.kwoty = { [ev.target.value]: Object.values(z.jest.kwoty)[0] }; } },
+    ...lista.map((k) => new Option(k.nazwa, k.nazwa)));
+  wybor.value = nazwy[0];
+  box.append(wybor);
+  return box;
+}
+
+const STANY = { zapisano: ["zapisano", "ok"], konflikt: ["zmienione w ZiHeR, wczytaj książkę ponownie", "error"], trwa: ["zapisuję…", "muted"] };
+
+function wierszZmiany(z) {
+  const tr = el("tr", {});
+  if (z.rodzaj !== "uwaga") {
+    const gotowe = z.stan === "zapisano" || z.stan === "konflikt";
+    tr.append(el("td", {}, el("input", { type: "checkbox", checked: !!z.wybrane, disabled: gotowe, ariaLabel: `Zaznacz: ${z.powod}`,
+      onchange: (ev) => { z.wybrane = ev.target.checked; odswiezPrzycisk(); } })));
+  }
+  const o = z.operacja;
+  tr.append(el("td", { className: "num" }, z.lp ?? "–"),
+    el("td", {}, o ? el("div", {}, `${o.data} `, el("strong", {}, zlW(o.kwota)), el("div", { className: "small muted" }, `${o.typ}: ${o.opis}`)) : el("span", { className: "small" }, z.bylo?.opis || "")));
+  if (z.rodzaj === "zmien") tr.append(el("td", {}, roznice(z)));
+  if (z.rodzaj === "dodaj") tr.append(el("td", {}, polaNowego(z)));
+  const dlaczego = el("td", { className: "small" }, z.powod);
+  if (z.ai) dlaczego.append(el("div", { className: "muted" }, z.ai));
+  if (z.stan) dlaczego.append(el("div", { className: STANY[z.stan][1] }, STANY[z.stan][0]));
+  if (z.blad) dlaczego.append(el("div", { className: "error", role: "alert" }, z.blad));
+  tr.append(dlaczego);
+  return tr;
+}
+
+function grupa(tytul, zmiany, naglowki, zaznaczanie) {
+  if (!zmiany.length) return [];
+  const wszystkie = el("input", { type: "checkbox", ariaLabel: `Zaznacz wszystkie: ${tytul}`, checked: zmiany.every((z) => z.wybrane),
+    onchange: (ev) => { for (const z of zmiany) if (!z.stan) z.wybrane = ev.target.checked; pokazWynik(); } });
+  return [el("h3", {}, `${tytul} (${zmiany.length})`),
+    el("div", { className: "table-wrap" }, el("table", { className: "users w-tabela" },
+      el("thead", {}, el("tr", {}, ...(zaznaczanie ? [el("th", {}, wszystkie)] : []), ...naglowki.map((n) => el("th", {}, n)))),
+      el("tbody", {}, ...zmiany.map(wierszZmiany))))];
+}
+
+function lista(tytul, pozycje) {
+  return pozycje.length ? [el("h3", {}, `${tytul} (${pozycje.length})`), el("ul", { className: "small" }, ...pozycje.map((p) => el("li", {}, p)))] : [];
+}
+
+function pokazWynik() {
+  const w = W.wynik;
+  $("w-wynik").replaceChildren();
+  $("btn-w-ai").hidden = !w || !w.zmiany.some((z) => !z.stan && (z.rodzaj === "dodaj" || z.kandydaci));
+  $("btn-w-zatwierdz").hidden = !w;
+  if (!w) return;
+  const kafel = (opis, tekst, cls = "") => el("div", { className: "stat-tile" }, el("div", { className: `v ${cls}` }, tekst), el("div", { className: "l" }, opis));
+  const jakie = (r) => w.zmiany.filter((z) => z.rodzaj === r);
+  const dzien = W.polaczone.okres.do;
+  $("w-wynik").append(
+    el("div", { className: "stat-tiles" }, kafel(`Książka na ${dzien}`, zlW(w.saldo.ksiazka)), kafel(`Bank na ${dzien}`, zlW(w.saldo.bank)),
+      kafel("Różnica", zlW(w.saldo.roznica), w.saldo.roznica ? "error" : "ok")),
+    ...lista("Uwagi do wyciągów", [...W.polaczone.luki,
+      ...(W.stawki ? [] : [`Brak podziału składki na rok ${W.ksiazka.rok}. Ustaw go w: ustawienia → Ustawienia drużyny.`])]),
+    ...(w.zmiany.length ? [] : [el("p", { className: "ok" }, "Książka zgadza się z wyciągami. Nie ma czego poprawiać.")]),
+    ...grupa("Poprawki we wpisach", jakie("zmien"), ["Poz.", "Operacja", "Było → jest", "Dlaczego"], true),
+    ...grupa("Brakujące wpisy", jakie("dodaj"), ["Poz.", "Operacja", "Nowy wpis", "Dlaczego"], true),
+    ...grupa("Do sprawdzenia ręcznie", jakie("uwaga"), ["Poz.", "Operacja", "Dlaczego"], false),
+    ...lista("Nierozliczone zaliczki", w.zaliczki.filter((z) => z.stan === "nierozliczona")
+      .map((z) => `${z.operacje[0].data}, ${zlW(z.operacje[0].kwota)}: rozlicz do ${z.termin}.`)),
+    ...lista("Możliwe podwójne faktury", w.duplikaty.map((d) => `${d.numer}, ${zlW(d.suma)}: poz. ${d.lp.join(", ")}.`)),
+    ...lista("Do uzupełnienia w książce", w.braki.map((b) => `poz. ${b.lp}: ${b.czego.join("; ")}.`)));
+  odswiezPrzycisk();
+}
+
+function odswiezPrzycisk() {
+  const n = W.wynik.zmiany.filter((z) => z.wybrane && !z.stan).length;
+  $("btn-w-zatwierdz").textContent = n ? `Zatwierdź zaznaczone (${n})` : "Zatwierdź zaznaczone";
+}
+
+// ---------------------------------------------------------------- zapis do ZiHeR
+const kluczWpisu = (wydatek, w) => JSON.stringify([wydatek, w.data, w.opis.trim(), w.numer.trim(), Object.entries(w.kwoty).sort()]);
+
+async function zatwierdz() {
+  const wybrane = W.wynik.zmiany.filter((z) => z.wybrane && !z.stan);
+  if (!wybrane.length) { wStatus("Zaznacz, co mam zapisać w ZiHeR.", "error"); return; }
+  // Dwóch identycznych wpisów rozszerzenie nie odróżni od ponowienia, więc opisy muszą się różnić.
+  const znane = new Set(W.ksiazka.wpisy.map((w) => kluczWpisu(w.wydatek, w)));
+  for (const z of wybrane) z.blad = "";
+  for (const z of wybrane.filter((x) => x.rodzaj === "dodaj")) {
+    const k = kluczWpisu(z.wydatek, z.jest);
+    if (!z.jest.opis.trim()) z.blad = "Wpisz opis.";
+    else if (znane.has(k)) z.blad = "Taki sam wpis już jest. Zmień opis, żeby dało się je odróżnić.";
+    znane.add(k);
+  }
+  if (wybrane.some((z) => z.blad)) { pokazWynik(); wStatus("Popraw zaznaczone wpisy z błędem. Nic nie zapisano.", "error"); return; }
+  zajmij(true);
+  let zapisane = 0, przerwane = "";
+  // Najpierw poprawki: dopisanie przesuwa l.p.
+  for (const z of [...wybrane.filter((x) => x.rodzaj === "zmien"), ...wybrane.filter((x) => x.rodzaj === "dodaj")]) {
+    wStatus(`Zapisuję w ZiHeR: ${zapisane + 1} z ${wybrane.length}…`);
+    try {
+      const odp = z.rodzaj === "zmien"
+        ? await rozszerzenie("zmien", { ksiazka: W.ksiazka.id, wpis: z.wpis, bylo: z.bylo, jest: z.jest })
+        : await rozszerzenie("dodaj", { ksiazka: W.ksiazka.id, wydatek: z.wydatek, jest: z.jest });
+      z.stan = odp.stan === "konflikt" ? "konflikt" : "zapisano";
+      if (z.stan === "zapisano") zapisane++;
+    } catch (e) { z.blad = przerwane = e.message; break; }
+  }
+  zajmij(false);
+  const konflikty = wybrane.filter((z) => z.stan === "konflikt").length;
+  if (przerwane || konflikty) {
+    pokazWynik();
+    wStatus(`Zapisano ${zapisane} z ${wybrane.length}.${konflikty ? ` Zmienione w międzyczasie w ZiHeR: ${konflikty}, kliknij „Porównaj”.` : ""}${przerwane ? ` Przerwano: ${przerwane} Reszta nadal jest zaznaczona, możesz zatwierdzić ponownie.` : ""}`, "error");
+    return;
+  }
+  await porownaj();
+  if (!$("w-status").textContent) wStatus(`Zapisano w ZiHeR: ${zapisane}. Książka wczytana ponownie.`, "ok");
+}
+
+// ---------------------------------------------------------------- AI: opisy, kategorie, niejednoznaczne dopasowania
+async function zaproponujAi() {
+  const modele = await pobierzModele();
+  const model = modele.modele.find((m) => m.id === modele.zadania.wyciagi);
+  if (!model) { wStatus("Wybierz model do wyciągów: ustawienia → Modele AI i klucze. Wspólny klucz nie obsługuje wyciągów.", "error"); return; }
+  const [{ zapytanie, odczytaj }, { ukryj, odkryj }, druzyna] = await Promise.all([
+    import("/static/aiwyciag.mjs"), import("/static/ukryj.mjs"), getJSON("/api/druzyna")]);
+  const zmiany = W.wynik.zmiany.filter((z) => !z.stan);
+  const { instrukcja, tekst } = zapytanie(zmiany, W.ksiazka);
+  const slowa = new Set(druzyna.slowa), stare = slowa.size;
+  let mapa, wysylany;
+  const przygotuj = () => {
+    mapa = new Map();
+    wysylany = tekst;
+    let ukryte = [];
+    if (model.ukrywaj) ({ tekst: wysylany, ukryte } = ukryj(tekst, { slowa, mapa }));
+    $("w-podglad-tekst").textContent = wysylany;
+    $("w-ukryte").replaceChildren(...ukryte.filter((u) => u.znacznik.startsWith("[OSOBA_")).map((u) => el("button", { type: "button",
+      onclick: () => { for (const s of u.oryginal.toLowerCase().match(/[\p{L}\p{N}]+/gu)) slowa.add(s); przygotuj(); } }, u.oryginal)));
+  };
+  przygotuj();
+  $("w-ukryte-box").hidden = !model.ukrywaj;
+  $("w-podglad-opis").textContent = `Model: ${model.nazwa}. ` + (model.lokalny ? "Działa u Ciebie, dane nie wychodzą do chmury."
+    : model.ukrywaj ? "Dane osobowe są zastąpione znacznikami. Przejrzyj tekst przed wysłaniem." : "UWAGA: ukrywanie danych jest wyłączone, nazwiska i numery kont trafią do dostawcy.");
+  const dialog = $("w-podglad");
+  const zgoda = await new Promise((resolve) => {
+    $("btn-w-wyslij").onclick = () => { dialog.close("tak"); };
+    dialog.onclose = () => resolve(dialog.returnValue === "tak");
+    dialog.returnValue = "";
+    dialog.showModal();
+  });
+  if (slowa.size !== stare) await sendJSON("/api/druzyna", "PUT", { slowa: [...slowa].slice(-500) });
+  if (!zgoda) return;
+  zajmij(true);
+  wStatus("AI układa propozycje…");
+  try {
+    const propozycje = odczytaj(await zapytajModel(model, instrukcja, wysylany), zmiany, W.ksiazka);
+    for (const z of zmiany) {
+      const p = propozycje.get(z.id);
+      if (!p) continue;
+      if (z.rodzaj === "uwaga") { z.ai = p.poz ? `AI: najbardziej pasuje poz. ${p.poz}.` : ""; continue; }
+      if (p.opis) z.jest.opis = odkryj(p.opis, mapa).slice(0, 250);
+      const nazwy = Object.keys(z.jest.kwoty);
+      if (p.kategoria && nazwy.length === 1) z.jest.kwoty = { [p.kategoria]: z.jest.kwoty[nazwy[0]] };
+      z.ai = "Opis i kategoria od AI, sprawdź przed zatwierdzeniem.";
+    }
+    pokazWynik();
+    wStatus(`AI opisało ${propozycje.size} z ${zmiany.filter((z) => z.rodzaj === "dodaj" || z.kandydaci).length} operacji. Nic nie zostało jeszcze zapisane.`, "ok");
+  } catch (e) { wStatus(e.message, "error"); } finally { zajmij(false); }
+}
+
+function initWyciagi() {
+  const blad = (e) => wStatus(e.message, "error");
+  $("btn-wyciagi").addEventListener("click", otworzWyciagi);
+  $("btn-w-pliki").addEventListener("click", () => $("w-pliki").click());
+  $("w-pliki").addEventListener("change", (ev) => { dodajWyciagi([...ev.target.files]).catch(blad); ev.target.value = ""; });
+  $("btn-w-porownaj").addEventListener("click", porownaj);
+  $("btn-w-zatwierdz").addEventListener("click", () => zatwierdz().catch(blad));
+  $("btn-w-ai").addEventListener("click", () => zaproponujAi().catch(blad));
+}

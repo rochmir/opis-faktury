@@ -185,7 +185,7 @@ function pageText(items) {
   }).join("\n");
 }
 
-const textCache = new WeakMap();   // File → Promise<string>
+const textCache = new WeakMap();   // File → Promise<{ text, md }>; md (z tabelami) idzie do AI
 
 async function extractText(file) {
   const bytes = await invoiceBytes(file);
@@ -200,11 +200,14 @@ async function extractText(file) {
   });
   try {
     const doc = await task.promise;
-    const pages = [];
+    const { pdfMd } = await import("/static/pdfmd.mjs");
+    const pages = [], strony = [];
     for (let n = 1; n <= doc.numPages; n++) {
-      pages.push(pageText((await (await doc.getPage(n)).getTextContent()).items));
+      const { items } = await (await doc.getPage(n)).getTextContent();
+      pages.push(pageText(items));
+      strony.push({ items: items.filter((i) => i.str).map((i) => ({ str: i.str, x: i.transform[4], y: i.transform[5], w: i.width })) });
     }
-    return pages.join("\n\n").trim();
+    return { text: pages.join("\n\n").trim(), md: pdfMd(strony), strony };
   } catch (e) {
     throw new Error(e.name === "PasswordException" ? LOCKED_PDF : `Nie udało się odczytać tekstu z PDF: ${e.message}`);
   } finally {
@@ -212,12 +215,13 @@ async function extractText(file) {
   }
 }
 
-function invoiceText(file) {
+function pdfContent(file) {
   if (!textCache.has(file)) {
     textCache.set(file, extractText(file).catch((e) => { textCache.delete(file); throw e; }));
   }
   return textCache.get(file);
 }
+const invoiceText = async (file) => (await pdfContent(file)).text;
 
 function toBase64(blob) {
   return new Promise((resolve, reject) => {
@@ -230,9 +234,9 @@ function toBase64(blob) {
 
 // PDF faktury → { request }. Skan bez tekstu idzie w całości (pdf_base64) do AI.
 async function readInvoice(file) {
-  const text = await invoiceText(file);
+  const { text, md } = await pdfContent(file);
   if (text.replace(/\s/g, "").length >= MIN_PDF_TEXT_CHARS) {
-    return { request: await categorizeRequest("pdf_text", text), number: "" };
+    return { request: await categorizeRequest("pdf_text", text, md), number: "" };
   }
   return {
     request: { source: "pdf_text", text: "", items: [], items_total: null, pdf_base64: await toBase64(file) },
@@ -307,8 +311,10 @@ async function renderDescription(context) {
 }
 
 // Kolejność: paragon, faktura, opis.
-async function mergePdf(receipt, invoice, description) {
-  const { PDFDocument } = await pdfLib();
+// Całość wychodzi w szarości; czerwona jest tylko l.p. z ZiHeR na pierwszej stronie.
+async function mergePdf(receipt, invoice, description, lp = "") {
+  const lib = await pdfLib();
+  const { PDFDocument } = lib;
   const out = await PDFDocument.create();
   for (const src of [receipt, invoice, await PDFDocument.load(description)]) {
     if (!src) continue;
@@ -316,6 +322,8 @@ async function mergePdf(receipt, invoice, description) {
     const doc = src === receipt ? await PDFDocument.load(await src.save()) : src;
     for (const page of await out.copyPages(doc, doc.getPageIndices())) out.addPage(page);
   }
+  const { pieczetuj } = await import("/static/pieczec.mjs");
+  await pieczetuj(lib, out, { lp, szary: true });
   return new Blob([await out.save()], { type: "application/pdf" });
 }
 

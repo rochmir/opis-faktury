@@ -95,7 +95,7 @@ export const POMOC = {
       "Uruchom program z modelem na swoim komputerze: Ollama (port 11434), LM Studio (serwer lokalny, port 1234) albo vLLM lub inny serwer zgodny z API OpenAI.",
       "Pozwól tej aplikacji na połączenie: w Ollama ustaw zmienną środowiskową OLLAMA_ORIGINS na dokładny adres tej aplikacji (NIE na *), a w LM Studio włącz opcję CORS w ustawieniach serwera lokalnego.",
       "W ustawieniach tej aplikacji wpisz adres serwera zakończony na /v1. Dozwolone jest http://localhost:PORT/v1 albo https://. Jeśli model działa na innym komputerze, wymagany jest adres https.",
-      "Pole „Klucz API” możesz zostawić puste, chyba że Twój serwer wymaga własnego klucza.",
+      "Klucz nie jest potrzebny. Serwery, które go wymagają, nie są obsługiwane.",
       "Skopiuj aktualną nazwę uruchomionego modelu z listy modeli swojego programu i wklej ją w pole „Model”.",
       "Jeśli przeglądarka zapyta o dostęp do sieci lokalnej, zgódź się, żeby połączenie mogło zadziałać.",
     ],

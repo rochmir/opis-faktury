@@ -3,7 +3,7 @@
 const s = (t) => t.trim().split(/\s+/);
 
 const BEZPIECZNE = new Set(s(`
-a i o u w z za na do od dla po pod nad przy bez ze we oraz lub albo nr no numer numery numeru dot dotyczy tytułem tytul tytuł tyt
+a i o u w z za na do od dla po pod nad przy bez ze we oraz lub albo nr no numer numery numeru poz pozycja kandydaci dot dotyczy tytułem tytul tytuł tyt
 ii iii iv v vi vii viii ix x xi xii szt os osoba osoby osób osob zł zl pln eur brutto netto vat nip kwota kwoty suma razem saldo data dnia dzień dzien
 przelew przelewy przelewu przychodzący przychodzacy wychodzący wychodzacy przychodz wychodz wewnętrzny wewnetrzny zewnętrzny zewnetrzny środków srodkow środki
 płatność platnosc płatności platnosci web mobile kod kodem telefon zakup zakupy zakupu terminalu terminal karta karty kartą karta: blik operacja operacji transakcja transakcji

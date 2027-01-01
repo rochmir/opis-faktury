@@ -30,12 +30,12 @@ function syncRow(row) {
   const list = itemsOf(row.key);
   if (list.length && !row.manual) {
     row.chk.checked = true;
-    row.cel.disabled = row.kwota.disabled = false;
+    row.cel.disabled = row.kwota.disabled = row.aiBtn.disabled = false;
     row.kwota.value = fmt(sumOf(list));
     row.autoSet = true;
   } else if (!list.length && row.autoSet && !row.manual) {
     row.chk.checked = false;
-    row.cel.disabled = row.kwota.disabled = true;
+    row.cel.disabled = row.kwota.disabled = row.aiBtn.disabled = true;
     row.kwota.value = "";
     row.autoSet = false;
   }
@@ -224,7 +224,7 @@ function clearItems() {
   cat.shown = false;
   cat.open.clear();
   for (const row of catRows()) {
-    if (row.autoSet && !row.manual) { row.chk.checked = false; row.cel.disabled = row.kwota.disabled = true; row.kwota.value = ""; }
+    if (row.autoSet && !row.manual) { row.chk.checked = false; row.cel.disabled = row.kwota.disabled = row.aiBtn.disabled = true; row.kwota.value = ""; }
     row.autoSet = false;
     row.manual = false;
   }

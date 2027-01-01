@@ -353,3 +353,30 @@ h4.sub { font-size: 12px; margin: 10px 0 6px; color: var(--muted); }
 .buyer-form { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 8px; align-items: center; }
 .buyer-form > label { text-align: right; }
 @media (max-width: 700px) { .buyer-form { grid-template-columns: 1fr; } .buyer-form > label { text-align: left; } }
+
+/* --- ZiHeR: l.p., opis z hasła, modele, wyciągi --- */
+input.lp { width: 76px; color: var(--error); font-weight: 600; }
+.cel-box { display: flex; gap: 4px; min-width: 0; }
+.cel-propozycje { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; margin-left: 22px; }
+.cel-propozycje button { white-space: normal; text-align: left; font-size: 13px; }
+dialog .m-info { grid-column: 1 / -1; margin: 0; }
+.m-info ol, .m-info ul { margin: 6px 0; padding-left: 20px; }
+#m-form .row, #m-form label.check { margin-top: 8px; }
+#m-form .grid2 .row { margin-top: 0; }
+select.auto { width: auto; max-width: 260px; }
+table.users td input, table.users td select { padding: 4px 6px; }
+table.users td input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--red); }
+#wyciagi { width: min(1280px, calc(100vw - 32px)); }
+#wyciagi h3 { margin-top: 16px; }
+.w-tabela td { vertical-align: top; overflow-wrap: anywhere; }
+.w-tabela td:first-child { width: 34px; }
+.w-tabela ins { text-decoration: none; font-weight: 600; }
+.w-tabela del { color: var(--muted); }
+.w-nowy { display: grid; gap: 4px; min-width: 260px; }
+.w-foot { position: sticky; bottom: -16px; background: var(--card); padding: 10px 0; border-top: 1px solid var(--border); }
+.w-tekst { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 40vh; overflow-y: auto; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 8px; font-size: 12px; }
+.w-ukryte { display: flex; flex-wrap: wrap; gap: 6px; max-height: 20vh; overflow-y: auto; }
+@media (pointer: coarse) { .cel-box button, .w-ukryte button { min-height: 44px; min-width: 44px; } }
+@media (max-width: 900px) { #wyciagi, #modele { width: calc(100vw - 16px); padding: 10px; } .w-nowy { min-width: 200px; } }
+header.top .logo { display: block; border-radius: 7px; }
+header.top h1, .login-card h1 { font-size: 20px; letter-spacing: 0; }

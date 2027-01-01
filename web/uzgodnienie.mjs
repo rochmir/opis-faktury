@@ -85,8 +85,8 @@ export function uzgodnij({ ksiazka, operacje, stawki = null, okres }) {
   const zRoku = operacje.filter((o) => o.data.startsWith(String(ksiazka.rok)));
   const zmiany = [], zaliczki = [];
   const migawka = (w) => ({ data: w.data, opis: w.opis, numer: w.numer, kwoty: { ...w.kwoty } });
-  const uwaga = (id, powod, { wpis = null, operacja = null } = {}) =>
-    zmiany.push({ id: `uwaga-${id}`, rodzaj: "uwaga", lp: wpis?.lp ?? null, wpis: wpis?.id ?? null, wydatek: wpis?.wydatek ?? operacja?.kwota < 0, operacja, bylo: wpis && migawka(wpis), jest: null, powod });
+  const uwaga = (id, powod, { wpis = null, operacja = null, kandydaci = null } = {}) =>
+    zmiany.push({ id: `uwaga-${id}`, rodzaj: "uwaga", lp: wpis?.lp ?? null, wpis: wpis?.id ?? null, wydatek: wpis?.wydatek ?? operacja?.kwota < 0, operacja, bylo: wpis && migawka(wpis), jest: null, kandydaci, powod });
 
   const pary = dopasuj(ksiazka.wpisy, zRoku);
   const wpisOperacji = new Map([...pary].map(([w, { o }]) => [o, w]));
@@ -148,8 +148,9 @@ export function uzgodnij({ ksiazka, operacje, stawki = null, okres }) {
   const wolneWpisy = ksiazka.wpisy.filter((w) => !pary.has(w));
   for (const o of wolneOp()) {
     const wydatek = o.kwota < 0, zl_ = `${zl(o.kwota)} zł z ${pl(o.data)}`;
-    if (wolneWpisy.some((w) => zeZnakiem(w) === o.kwota)) {
-      uwaga(`op-${o.nr}`, `Operacja ${zl_} pasuje kwotą do kilku wpisów. Wskaż właściwy ręcznie.`, { operacja: o });
+    const kandydaci = wolneWpisy.filter((w) => zeZnakiem(w) === o.kwota).map((w) => w.lp);
+    if (kandydaci.length) {
+      uwaga(`op-${o.nr}`, `Operacja ${zl_} pasuje kwotą do wpisów: poz. ${kandydaci.join(", ")}. Sprawdź, który to.`, { operacja: o, kandydaci });
       continue;
     }
     if (/zaliczk/i.test(o.opis) && !/rozliczeni/i.test(o.opis)) {

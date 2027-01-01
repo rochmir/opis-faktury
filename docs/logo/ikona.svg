@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="Warstwa_1" xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 512 512">
+  <!-- Generator: Adobe Illustrator 30.8.2, SVG Export Plug-In . SVG Version: 2.1.4 Build 7)  -->
+  <g id="ikona">
+    <rect id="tlo" width="512" height="512" rx="112" ry="112" fill="#1f1f1f"/>
+    <path id="kartka" d="M146,102h98c7.7,0,14,6.3,14,14v80c0,7.7,6.3,14,14,14h76c7.7,0,14,6.3,14,14v186c0,15.5-12.5,28-28,28h-188c-15.5,0-28-12.5-28-28V130c0-15.5,12.5-28,28-28Z" fill="#fff"/>
+    <rect id="pozycja" x="274" y="74" width="120" height="120" rx="30" ry="30" fill="#d4213d"/>
+    <polyline id="znak" points="301 134 325 158 368 110" fill="none" stroke="#fff" stroke-miterlimit="10" stroke-width="20"/>
+    <rect id="wiersz_1" x="162" y="164" width="56" height="26" rx="13" ry="13" fill="#1f1f1f"/>
+    <rect id="wiersz_2" x="162" y="250" width="156" height="26" rx="13" ry="13" fill="#1f1f1f"/>
+    <rect id="wiersz_3" x="162" y="306" width="156" height="26" rx="13" ry="13" fill="#1f1f1f"/>
+    <rect id="wiersz_4" x="162" y="362" width="96" height="26" rx="13" ry="13" fill="#1f1f1f"/>
+  </g>
+</svg>

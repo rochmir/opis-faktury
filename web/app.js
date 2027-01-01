@@ -16,6 +16,7 @@ const state = {
   searchIndex: -1,
   busy: false,
   autoNumber: "",      // numer wpisany automatycznie (można go nadpisać kolejnym rozpoznaniem)
+  ziher: null,         // { ksiazka, wpis }: wpis ZiHeR, z którego otwarto opis
   aiSuggestionId: "",  // ID ostatniej podpowiedzi AI (trafia do zbioru danych)
 };
 
@@ -95,7 +96,7 @@ function fillDatalist(list, values) {
 
 function buildCategories() {
   const box = $("cats");
-  box.querySelectorAll(".cat-row, .cat-cell, .cat-items").forEach((el) => el.remove());
+  box.querySelectorAll(".cat-row, .cat-cell, .cel-propozycje, .cat-items").forEach((el) => el.remove());
   for (const cat of state.meta.categories) {
     const label = document.createElement("label");
     label.className = "cat-cell";
@@ -105,10 +106,24 @@ function buildCategories() {
 
     const listId = `desc-${cat.key}`;
     const cel = document.createElement("input");
-    cel.className = "cat-cell desc";
+    cel.setAttribute("aria-label", `Opis celu: ${cat.label}`);
     cel.setAttribute("list", listId);
     cel.autocomplete = "off";
     cel.disabled = true;
+    const celBox = document.createElement("div");
+    celBox.className = "cat-cell desc cel-box";
+    const aiBtn = document.createElement("button");
+    aiBtn.type = "button";
+    aiBtn.className = "icon";
+    aiBtn.textContent = "✦";
+    aiBtn.disabled = true;
+    aiBtn.title = "Wpisz krótkie hasło, a AI zaproponuje opis";
+    aiBtn.setAttribute("aria-label", `Zaproponuj opis: ${cat.label}`);
+    aiBtn.addEventListener("click", () => suggestDescription(label));
+    celBox.append(cel, aiBtn);
+    const propozycje = document.createElement("div");
+    propozycje.className = "cel-propozycje";
+    propozycje.hidden = true;
     const dl = document.createElement("datalist");
     dl.id = listId;
     dl.className = "cat-cell";
@@ -121,10 +136,11 @@ function buildCategories() {
 
     // Obiekt wiersza trzymamy na etykiecie (klasa cat-row = jeden na kategorię).
     label.classList.add("cat-row");
-    Object.assign(label, { key: cat.key, chk, cel, kwota });
+    Object.assign(label, { key: cat.key, chk, cel, kwota, aiBtn, propozycje });
 
     chk.addEventListener("change", () => {
-      cel.disabled = kwota.disabled = !chk.checked;
+      cel.disabled = kwota.disabled = aiBtn.disabled = !chk.checked;
+      propozycje.hidden = true;
       if (chk.checked) cel.focus();
       label.manual = true;   // użytkownik przejął kontrolę nad wierszem (items.js)
       renderItems();
@@ -138,7 +154,7 @@ function buildCategories() {
     itemsBox.hidden = true;
     label.itemsBox = itemsBox;
 
-    box.append(label, cel, dl, kwota, itemsBox);
+    box.append(label, celBox, dl, kwota, propozycje, itemsBox);
   }
   const un = document.createElement("div");
   un.className = "cat-items unassigned";
@@ -308,6 +324,7 @@ function setInvoiceFile(file) {
     state.aiSuggestionId = "";
     setStatus(`Wczytano plik: ${file.name}`);
     checkInvoiceBuyer(file);
+    showKsefNumber(file);
   }
 }
 
@@ -386,6 +403,9 @@ function collect() {
     zaksiegowano: $("zaksiegowano").value.trim(),
     zawyzona: $("zawyzona").value.trim(),
     poz_bank: $("poz_bank").value.trim(),
+    lp: $("lp").value.trim(),
+    ziher_ksiazka: state.ziher?.ksiazka || "",
+    ziher_wpis: state.ziher?.wpis || "",
     ai_suggestion_id: state.aiSuggestionId || "",
     items: collectItems(),
     categorization_id: itemsCategorizationId(),
@@ -425,7 +445,7 @@ async function generate() {
       source,
       source_text: sourceText.slice(0, MAX_TEXT_CHARS),
     });
-    const blob = await mergePdf(receiptPdf, invoice, await renderDescription(context));
+    const blob = await mergePdf(receiptPdf, invoice, await renderDescription(context), data.lp);
     const name = outputFilename(data.invoice_number);
     setResult(blob, name);
     setStatus(`Wygenerowano: ${name}`, "ok");
@@ -461,7 +481,8 @@ function fillForm(doc) {
     row.chk.checked = !!c;
     row.cel.value = c ? c.cel || "" : "";
     row.kwota.value = c ? c.kwota || "" : "";
-    row.cel.disabled = row.kwota.disabled = !c;
+    row.cel.disabled = row.kwota.disabled = row.aiBtn.disabled = !c;
+    row.propozycje.hidden = true;
     row.manual = !!c;   // kwoty z historii nie są nadpisywane przez pozycje
   }
   const set = (id, v, fallback = "") => { $(id).value = v ?? fallback; };
@@ -476,6 +497,8 @@ function fillForm(doc) {
   set("kwota_15", doc.kwota_15, "nie dotyczy");
   set("zawyzona", doc.zawyzona, "nie dotyczy");
   set("poz_bank", doc.poz_bank, "nie dotyczy");
+  set("lp", doc.lp);
+  state.ziher = doc.ziher_wpis ? { ksiazka: doc.ziher_ksiazka, wpis: doc.ziher_wpis } : null;
   recalcTotal();
   set("zaksiegowano", doc.zaksiegowano || $("zaksiegowano").value);
   state.aiSuggestionId = "";
@@ -489,11 +512,13 @@ function clearWorkspace() {
   setInvoiceFile(null);
   setResult(null);
   $("search").value = "";
-  $("invoice-number").value = "";
+  $("invoice-number").value = $("lp").value = "";
+  state.ziher = null;
   for (const row of document.querySelectorAll(".cat-row")) {
     row.chk.checked = false;
     row.cel.value = row.kwota.value = "";
-    row.cel.disabled = row.kwota.disabled = true;
+    row.cel.disabled = row.kwota.disabled = row.aiBtn.disabled = true;
+    row.propozycje.hidden = true;
   }
   state.aiSuggestionId = "";
   applyDefaults();
@@ -634,6 +659,9 @@ async function init() {
     buildCategories();
     applyDefaults();
     recalcTotal();
+    openFromZiher();
+    initModele();
+    initWyciagi();
   } catch (e) {
     setStatus(e.message, "error");
   }
