@@ -1230,7 +1230,7 @@ article.rozszerzenie code {
   :is(#admin, #wyciagi) table.users tbody td { padding: 3px 0; border: 0; text-align: left; width: auto; }
   :is(#admin, #wyciagi) table.users tr.attention { border-left: 3px solid var(--error); padding-left: 10px; }
   #users-body td:nth-child(5):not(:empty)::before { content: "Zgoda: "; color: var(--muted); }
-  .w-tabela thead th:not(:first-child) { display: none; }
+  #wyciagi .w-tabela thead th:not(:first-child) { display: none; }
   #wyciagi .w-tabela thead :is(tr, th) { display: block; border: 0; }
   .w-tabela thead th:first-child::after { content: " Zaznacz wszystkie"; }
   #wyciagi .w-tabela tbody tr:has(> td:first-child > input) { position: relative; padding-left: 32px; }

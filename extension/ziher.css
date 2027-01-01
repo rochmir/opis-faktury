@@ -97,7 +97,7 @@ table.table thead tr:last-child th,table.table thead th[rowspan]{border-bottom:2
 table.table tfoot tr:first-child td{border-top:2px solid var(--ink)!important;font-weight:600}
 table.table tbody td.text-right,table.table tfoot td.text-right{white-space:nowrap}
 table.table tbody td:nth-child(2){white-space:nowrap}
-table.table tbody td:nth-child(3){min-width:240px;max-width:360px}
+table.table tbody td:nth-child(3):not(.text-right){min-width:240px;max-width:360px}
 table.table-striped>tbody>tr{background:transparent!important}
 table.table tbody tr:hover>td,table.table .hover,table.table .hover_dim{background:color-mix(in srgb,var(--ink) 7%,var(--bg))!important}
 table.table .income_all,table.table .expense_all,table.table td.balance{font-weight:600}
