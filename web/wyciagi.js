@@ -167,7 +167,9 @@ async function zatwierdz() {
   for (const z of wybrane) z.blad = "";
   for (const z of wybrane.filter((x) => x.rodzaj === "dodaj")) {
     const k = kluczWpisu(z.wydatek, z.jest);
+    const kategorie = z.wydatek ? W.ksiazka.kategorie.wydatki : W.ksiazka.kategorie.wplywy;
     if (!z.jest.opis.trim()) z.blad = "Wpisz opis.";
+    else if (!Object.keys(z.jest.kwoty).every((n) => kategorie.some((kat) => kat.nazwa === n))) z.blad = "Wybierz kategorię.";
     else if (znane.has(k)) z.blad = "Taki sam wpis już jest. Zmień opis, żeby dało się je odróżnić.";
     znane.add(k);
   }

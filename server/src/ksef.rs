@@ -20,6 +20,8 @@ pub const TEST: &str = "https://api-test.ksef.mf.gov.pl/v2";
 const PAGE_SIZE: usize = 250;
 /// API zwraca najwyżej 10 000 faktur na zapytanie.
 const MAX_PAGES: usize = 40;
+/// Najdłuższy okres jednego zapytania w API.
+const MAX_DAYS: i64 = 100;
 const STATUS_TRIES: usize = 20;
 
 fn failed(step: &'static str) -> impl Fn(NetError) -> Error {
@@ -103,6 +105,9 @@ pub fn faktury(net: &dyn Net, config: &KsefConfig, from: &str, to: &str) -> Resu
     let (from, to) = (date(from)?, date(to)?);
     if from > to {
         return Err(Error::user("Data „od” jest późniejsza niż „do”."));
+    }
+    if (to - from).num_days() >= MAX_DAYS {
+        return Err(Error::user("KSeF pozwala pytać najwyżej o 100 dni naraz. Podaj krótszy okres."));
     }
     let bearer = format!("Bearer {}", authorize(net, config)?);
     let filter = json!({"subjectType": "Subject2", "dateRange": {

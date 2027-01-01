@@ -58,6 +58,8 @@ async fn admin_gets_list_and_token_is_encrypted() {
     assert_eq!(s.anon().get(URL).await.status, 401);
     assert_eq!(s.as_user(USER).get(URL).await.status, 403);
     assert_eq!(s.as_user(ADMIN).get("/api/ksef/faktury?od=x&do=y").await.status, 400);
+    let long = s.as_user(ADMIN).get("/api/ksef/faktury?od=2027-01-01&do=2027-04-11").await;
+    assert!(long.status == 400 && long.text().contains("100 dni"));
     assert!(s.net.wolania.lock().unwrap().is_empty());
 
     let reply = s.as_user(ADMIN).get(URL).await;
