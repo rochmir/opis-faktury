@@ -123,7 +123,7 @@ async fn llm_assigns_by_threshold_and_validates() {
         {"index": 2, "category": "NIEZNANA", "confidence": 1.0},
         {"index": 99, "category": "MAT", "confidence": 1.0}]});
     let d = cat(&s, &text).await.json();
-    assert_eq!((&d["ai_used"], &d["model"]), (&json!(true), &json!("gemini-2.5-flash")));
+    assert_eq!((&d["ai_used"], &d["model"]), (&json!(true), &json!("gemini-3.5-flash-lite")));
     let (a, b, kac) = (&d["items"][0], &d["items"][1], &d["items"][2]);
     assert_eq!((&a["category"], &a["method"], &a["confidence"]), (&json!("ZYW"), &json!("ai"), &json!(0.95)));
     assert_eq!((&b["category"], &b["suggested"], &b["confidence"], &b["method"]),

@@ -245,32 +245,43 @@ async function zaproponujAi() {
   const zmiany = W.wynik.zmiany.filter((z) => !z.stan);
   const { instrukcja, tekst } = zapytanie(zmiany, W.ksiazka);
   const mapa = new Map();
-  let fragmenty = null, uwaga = "";
-  if (model.ukrywaj && utajniacz) {
-    zajmij(true);
-    try {
-      fragmenty = await wskazDane(tekst, (i, t) => zapytajModel(utajniacz, i, t), (i, n) => wStatus(`Model lokalny szuka danych osobowych (${i} z ${n})…`));
-    } catch (e) { uwaga = `Model lokalny nie pomógł (${e.message}), więc działa ostrzejsza wbudowana lista słów.`; } finally { zajmij(false); }
-    wStatus("");
-  }
-  const zgoda = await podgladWysylki(model, tekst, model.ukrywaj ? { fragmenty, mapa } : null, uwaga);
-  if (!zgoda) return;
+  const p = praca("AI układa propozycje", { host: $("w-praca") });
   zajmij(true);
-  wStatus("AI układa propozycje…");
+  wStatus("");
   try {
-    const propozycje = odczytaj(await zapytajModel(model, instrukcja, zgoda.tekst), zmiany, W.ksiazka);
+    const odpowiedz = await p.wykonaj(async () => {
+      let fragmenty = null, uwaga = "";
+      if (model.ukrywaj && utajniacz) {
+        try {
+          fragmenty = await wskazDane(tekst, (i, t) => zapytajModel(p, utajniacz, i, t), (i, n) => p.etap(`Model lokalny szuka danych osobowych (${i} z ${n})`));
+        } catch (e) {
+          p.signal.throwIfAborted();
+          uwaga = `Model lokalny nie pomógł (${e.message}), więc działa ostrzejsza wbudowana lista słów.`;
+        }
+      }
+      p.etap("Sprawdź, co zostanie wysłane");
+      const zgoda = await podgladWysylki(model, tekst, model.ukrywaj ? { fragmenty, mapa } : null, uwaga);
+      if (!zgoda) return null;
+      p.etap(`Model ${model.nazwa} układa opisy i kategorie`);
+      return zapytajModel(p, model, instrukcja, zgoda.tekst);
+    });
+    if (odpowiedz === null) return;
+    const propozycje = odczytaj(odpowiedz, zmiany, W.ksiazka);
     for (const z of zmiany) {
-      const p = propozycje.get(z.id);
-      if (!p) continue;
-      if (z.rodzaj === "uwaga") { z.ai = p.poz ? `AI: najbardziej pasuje poz. ${p.poz}.` : ""; continue; }
-      if (p.opis) z.jest.opis = odkryj(p.opis, mapa).slice(0, 250);
+      const prop = propozycje.get(z.id);
+      if (!prop) continue;
+      if (z.rodzaj === "uwaga") { z.ai = prop.poz ? `AI: najbardziej pasuje poz. ${prop.poz}.` : ""; continue; }
+      if (prop.opis) z.jest.opis = odkryj(prop.opis, mapa).slice(0, 250);
       const nazwy = Object.keys(z.jest.kwoty);
-      if (p.kategoria && nazwy.length === 1) z.jest.kwoty = { [p.kategoria]: z.jest.kwoty[nazwy[0]] };
+      if (prop.kategoria && nazwy.length === 1) z.jest.kwoty = { [prop.kategoria]: z.jest.kwoty[nazwy[0]] };
       z.ai = "Opis i kategoria od AI, sprawdź przed zatwierdzeniem.";
     }
     pokazWynik();
     wStatus(`AI opisało ${propozycje.size} z ${zmiany.filter((z) => z.rodzaj === "dodaj" || z.kandydaci).length} operacji. Nic nie zostało jeszcze zapisane.`, "ok");
-  } catch (e) { wStatus(e.message, "error"); } finally { zajmij(false); }
+  } catch (e) {
+    if (p.signal.aborted) wStatus("Zatrzymano. Propozycje bez zmian.");
+    else wStatus(e.message, "error");
+  } finally { p.koniec(); zajmij(false); }
 }
 
 function initWyciagi() {

@@ -14,6 +14,7 @@ pub mod http;
 pub mod ksef;
 pub mod modele;
 pub mod net;
+pub mod prace;
 pub mod profiles;
 pub mod rozszerzenie;
 pub mod sejf;
@@ -41,6 +42,7 @@ pub struct App {
     pub secret: String,
     /// Chroni odczyt-zmianę-zapis `modele.json` i `druzyna.json`.
     pub files: Mutex<()>,
+    pub prace: prace::Prace,
     /// Liczba zadań w tle (nauka pamięci kategorii), które jeszcze trwają.
     pub background: AtomicUsize,
 }
@@ -64,6 +66,7 @@ impl App {
             ai,
             limiter: Default::default(),
             files: Default::default(),
+            prace: Default::default(),
             secret,
             background: AtomicUsize::new(0),
             net,

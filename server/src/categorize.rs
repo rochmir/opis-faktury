@@ -9,6 +9,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::ai::{self, Ai, Input, MAX_ITEMS, Output, Task};
+use crate::prace::Postep;
 use crate::sejf::Klucz;
 use crate::{App, Error, Result, catmemory, modele, service, util};
 
@@ -21,6 +22,9 @@ const NUMBER_MIN_CONFIDENCE: f64 = 0.7;
 const TOLERANCE: i64 = 1; // grosze
 const MAX_PASTED_CHARS: usize = 100_000;
 const MAX_SOURCE_CHARS: usize = 200_000;
+/// Numer stoi na początku dokumentu albo (paragon) na końcu, więc z długiego tekstu starczą brzegi.
+const NUMBER_HEAD_CHARS: usize = 4_000;
+const NUMBER_TAIL_CHARS: usize = 1_500;
 pub const MAX_SCAN_PAGES: usize = 10;
 const MAX_ANSWER_CHARS: usize = 200_000;
 
@@ -139,7 +143,7 @@ fn decode_scan(request: &Request, local: bool) -> Result<Option<Skan>> {
 }
 
 /// Skategoryzuj pozycje (blokujące).
-pub fn run(app: &App, user: &str, sejf: Option<&Klucz>, request: Request) -> Result<Value> {
+pub fn run(app: &App, user: &str, sejf: Option<&Klucz>, postep: &Postep, request: Request) -> Result<Value> {
     if !["receipt_ocr", "pdf_text", "text"].contains(&request.source.as_str()) {
         return Err(Error::new(422, "Niepoprawne pole 'source'."));
     }
@@ -165,6 +169,7 @@ pub fn run(app: &App, user: &str, sejf: Option<&Klucz>, request: Request) -> Res
     };
     let ai = &app.ai;
     let call = |task: &Task, input: Input, context: Option<&str>, remember: bool| -> Result<Krok> {
+        postep.sprawdz()?;
         if !local {
             return ai.run(user, own, task, input, context, remember).map(Krok::Wynik);
         }
@@ -200,174 +205,212 @@ pub fn run(app: &App, user: &str, sejf: Option<&Klucz>, request: Request) -> Res
             .collect();
         total = opis_core::parse_items_kind(&doc_text, kind).total;
     }
+    let edges = number_edges(&doc_text);
+    let number_input = || match &edges {
+        Some(edges) if scan.is_none() => Input::Text(edges),
+        _ => input(),
+    };
+    // Numer dokumentu: z OCR paragonu, a gdy go brak/niepewny albo źródło to PDF/tekst — AI.
+    let ask_number =
+        enabled && readable && (source != "receipt_ocr" || number.is_empty() || number_conf < NUMBER_MIN_CONFIDENCE);
     let mut warnings: Vec<String> = Vec::new();
     let mut ai_used = false;
     let mut extraction = if rows.is_empty() { "none" } else { "parser" };
 
-    if (rows.is_empty() || !consistent(rows.iter(), total)) && enabled && readable {
-        ai_used = true;
-        match call(&ai::EXTRACT_ITEMS, input(), None, false) {
-            Ok(Krok::Zapytaj(question)) => return Ok(question),
-            Err(e) if !e.ai || rows.is_empty() => return Err(e),
-            Err(e) => warnings.push(format!("Nie udało się dokładniej odczytać pozycji przez AI ({}).", e.status)),
-            Ok(Krok::Wynik(out)) => {
-                let ai_total = out.data["total"].as_str().and_then(parse_amount);
-                let ai_rows: Vec<Row> = out.data["items"]
-                    .as_array()
-                    .into_iter()
-                    .flatten()
-                    .filter_map(|r| Some(Row { name: r["name"].as_str()?.into(), amount: parse_amount(r["amount"].as_str()?)? }))
-                    .collect();
-                if !ai_rows.is_empty() && (rows.is_empty() || consistent(ai_rows.iter(), total.or(ai_total))) {
-                    rows = ai_rows;
-                    extraction = "ai";
-                    total = total.or(ai_total);
+    std::thread::scope(|scope| {
+        // Numer nie zależy od pozycji, więc czyta się równolegle. Model lokalny odpowiada po kolei.
+        let number_thread = (ask_number && !local).then(|| scope.spawn(|| call(&ai::INVOICE_NUMBER, number_input(), None, true)));
+        if (rows.is_empty() || !consistent(rows.iter(), total)) && enabled && readable {
+            ai_used = true;
+            postep.etap("Model czyta pozycje i numer dokumentu");
+            match call(&ai::EXTRACT_ITEMS, input(), None, false) {
+                Ok(Krok::Zapytaj(question)) => return Ok(question),
+                Err(e) if !e.ai || rows.is_empty() => return Err(e),
+                Err(e) => warnings.push(format!("Nie udało się dokładniej odczytać pozycji przez AI ({}).", e.status)),
+                Ok(Krok::Wynik(out)) => {
+                    let ai_total = out.data["total"].as_str().and_then(parse_amount);
+                    let ai_rows: Vec<Row> = out.data["items"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .filter_map(|r| Some(Row { name: r["name"].as_str()?.into(), amount: parse_amount(r["amount"].as_str()?)? }))
+                        .collect();
+                    if !ai_rows.is_empty() && (rows.is_empty() || consistent(ai_rows.iter(), total.or(ai_total))) {
+                        rows = ai_rows;
+                        extraction = "ai";
+                        total = total.or(ai_total);
+                    }
                 }
             }
+        } else if source == "pdf_inline" && !enabled {
+            return Err(Error::ai(503, "Ten PDF to skan bez warstwy tekstu — odczyt pozycji wymaga włączonego AI."));
         }
-    } else if source == "pdf_inline" && !enabled {
-        return Err(Error::ai(503, "Ten PDF to skan bez warstwy tekstu — odczyt pozycji wymaga włączonego AI."));
-    }
 
-    // Numer dokumentu: z OCR paragonu, a gdy go brak/niepewny albo źródło to PDF/tekst — AI.
-    let mut number_source = if number.is_empty() { "" } else { "ocr" };
-    let mut number_suggestion_id = String::new();
-    if enabled && readable && (source != "receipt_ocr" || number.is_empty() || number_conf < NUMBER_MIN_CONFIDENCE) {
-        ai_used = true;
-        match call(&ai::INVOICE_NUMBER, input(), None, true) {
-            Ok(Krok::Zapytaj(question)) => return Ok(question),
-            Err(e) if !e.ai => return Err(e),
-            Err(e) => warnings.push(format!("Nie udało się odczytać numeru dokumentu przez AI ({}).", e.status)),
-            Ok(Krok::Wynik(out)) => {
-                let ai_number = out.data["invoice_number"].as_str().unwrap_or("");
-                let ai_conf = out.data["confidence"].as_f64().unwrap_or(0.0);
-                if !ai_number.is_empty() && (number.is_empty() || ai_conf > number_conf) {
-                    (number, number_conf, number_source) = (ai_number.into(), ai_conf, "ai");
-                    number_suggestion_id = out.suggestion_id;
-                }
+        let mut local_number = None;
+        if ask_number && local {
+            match call(&ai::INVOICE_NUMBER, number_input(), None, true) {
+                Ok(Krok::Zapytaj(question)) => return Ok(question),
+                answer => local_number = Some(answer),
             }
         }
-    }
 
-    let mut out: Vec<Item> = rows
-        .iter()
-        .map(|r| Item {
-            name: r.name.clone(),
-            amount: r.amount,
-            category: None,
-            suggested: None,
-            confidence: 0.0,
-            method: "none",
-            original_name: None,
-        })
-        .collect();
+        let mut out: Vec<Item> = rows
+            .iter()
+            .map(|r| Item {
+                name: r.name.clone(),
+                amount: r.amount,
+                category: None,
+                suggested: None,
+                confidence: 0.0,
+                method: "none",
+                original_name: None,
+            })
+            .collect();
 
-    // 1. kaucja po nazwie, 2. pamięć
-    let threshold = ai.config.category_min_confidence;
-    let names: Vec<&str> = rows.iter().map(|r| r.name.as_str()).collect();
-    let matches = if rows.is_empty() { Vec::new() } else { app.memory.lookup_many(&names)? };
-    let mut todo = Vec::new();
-    for (i, (item, found)) in out.iter_mut().zip(matches).enumerate() {
-        if item.name.to_lowercase().contains(KAC_WORD) {
-            item.category = Some("KAC".into());
-            item.suggested = item.category.clone();
-            (item.confidence, item.method) = (1.0, "exact");
-            continue;
-        }
-        if let Some(m) = found {
-            item.suggested = Some(m.category.clone());
-            item.confidence = m.confidence;
-            if m.confidence >= threshold {
-                (item.category, item.method) = (Some(m.category), m.method);
+        // 1. kaucja po nazwie, 2. pamięć
+        let threshold = ai.config.category_min_confidence;
+        let names: Vec<&str> = rows.iter().map(|r| r.name.as_str()).collect();
+        let matches = if rows.is_empty() { Vec::new() } else { app.memory.lookup_many(&names)? };
+        let mut todo = Vec::new();
+        for (i, (item, found)) in out.iter_mut().zip(matches).enumerate() {
+            if item.name.to_lowercase().contains(KAC_WORD) {
+                item.category = Some("KAC".into());
+                item.suggested = item.category.clone();
+                (item.confidence, item.method) = (1.0, "exact");
                 continue;
             }
+            if let Some(m) = found {
+                item.suggested = Some(m.category.clone());
+                item.confidence = m.confidence;
+                if m.confidence >= threshold {
+                    (item.category, item.method) = (Some(m.category), m.method);
+                    continue;
+                }
+            }
+            todo.push(i);
         }
-        todo.push(i);
-    }
 
-    // 3. Gemini dla reszty
-    if !todo.is_empty() && enabled {
-        ai_used = true;
-        let block: Vec<String> = todo
-            .iter()
-            .map(|&i| format!("{i}\t{}\t{}", util::squash_spaces(&rows[i].name), fmt_amount(rows[i].amount)))
-            .collect();
-        // Embeddingi liczy Google na wspólnym kluczu: przy własnym modelu nazwy tam nie idą.
-        let context = fewshot(app, &rows, &todo, own.is_none());
-        match call(&ai::CATEGORIZE_ITEMS, Input::Text(&block.join("\n")), Some(&context), false) {
-            Ok(Krok::Zapytaj(question)) => return Ok(question),
-            Err(e) if !e.ai => return Err(e),
-            Err(e) => warnings.push(format!(
-                "Nie udało się skorzystać z AI ({}). Pozycje wymagają ręcznego przypisania.",
-                e.status
-            )),
-            Ok(Krok::Wynik(answer)) => {
-                let allowed: HashMap<u64, usize> = todo.iter().map(|&i| (i as u64, i)).collect();
-                for a in answer.data["assignments"].as_array().into_iter().flatten() {
-                    let Some(&i) = a["index"].as_u64().and_then(|n| allowed.get(&n)) else { continue };
-                    let item = &mut out[i];
-                    // poprawka nazwy niezależnie od progu kategorii
-                    if let Some(fixed) = a["name"].as_str() {
-                        if a["name_confidence"].as_f64().unwrap_or(0.0) >= ai.config.name_fix_min_confidence
-                            && squash(fixed) != squash(&rows[i].name)
-                        {
-                            item.original_name = Some(rows[i].name.clone());
-                            item.name = fixed.into();
+        // 3. Gemini dla reszty
+        if !todo.is_empty() && enabled {
+            ai_used = true;
+            let block: Vec<String> = todo
+                .iter()
+                .map(|&i| format!("{i}\t{}\t{}", util::squash_spaces(&rows[i].name), fmt_amount(rows[i].amount)))
+                .collect();
+            postep.etap(format!("Model przypisuje kategorie (pozycji: {})", todo.len()));
+            // Embeddingi liczy Google na wspólnym kluczu: przy własnym modelu nazwy tam nie idą.
+            let context = fewshot(app, &rows, &todo, own.is_none());
+            match call(&ai::CATEGORIZE_ITEMS, Input::Text(&block.join("\n")), Some(&context), false) {
+                Ok(Krok::Zapytaj(question)) => return Ok(question),
+                Err(e) if !e.ai => return Err(e),
+                Err(e) => warnings.push(format!(
+                    "Nie udało się skorzystać z AI ({}). Pozycje wymagają ręcznego przypisania.",
+                    e.status
+                )),
+                Ok(Krok::Wynik(answer)) => {
+                    let allowed: HashMap<u64, usize> = todo.iter().map(|&i| (i as u64, i)).collect();
+                    for a in answer.data["assignments"].as_array().into_iter().flatten() {
+                        let Some(&i) = a["index"].as_u64().and_then(|n| allowed.get(&n)) else { continue };
+                        let item = &mut out[i];
+                        // poprawka nazwy niezależnie od progu kategorii
+                        if let Some(fixed) = a["name"].as_str() {
+                            if a["name_confidence"].as_f64().unwrap_or(0.0) >= ai.config.name_fix_min_confidence
+                                && squash(fixed) != squash(&rows[i].name)
+                            {
+                                item.original_name = Some(rows[i].name.clone());
+                                item.name = fixed.into();
+                            }
                         }
-                    }
-                    let category = a["category"].as_str().unwrap_or("");
-                    if !service::is_category(category) && category != catmemory::IGNORE {
-                        continue;
-                    }
-                    let conf = a["confidence"].as_f64().unwrap_or(0.0);
-                    if conf >= threshold {
-                        item.category = Some(category.into());
-                        item.suggested = item.category.clone();
-                        (item.confidence, item.method) = (conf, "ai");
-                    } else if item.suggested.is_none() || conf > item.confidence {
-                        item.suggested = Some(category.into());
-                        item.confidence = conf;
+                        let category = a["category"].as_str().unwrap_or("");
+                        if !service::is_category(category) && category != catmemory::IGNORE {
+                            continue;
+                        }
+                        let conf = a["confidence"].as_f64().unwrap_or(0.0);
+                        if conf >= threshold {
+                            item.category = Some(category.into());
+                            item.suggested = item.category.clone();
+                            (item.confidence, item.method) = (conf, "ai");
+                        } else if item.suggested.is_none() || conf > item.confidence {
+                            item.suggested = Some(category.into());
+                            item.confidence = conf;
+                        }
                     }
                 }
             }
         }
-    }
 
-    // bez „POMIN”
-    let kept = rows.iter().zip(&out).filter(|(_, o)| o.category.as_deref() != Some(catmemory::IGNORE)).map(|(r, _)| r);
-    let items: Vec<Value> = out
-        .iter()
-        .enumerate()
-        .map(|(id, o)| {
-            json!({"id": id, "name": o.name, "amount": fmt_amount(o.amount), "category": o.category,
-                   "suggested": o.suggested, "confidence": o.confidence,
-                   "method": if o.category.is_none() { "none" } else { o.method },
-                   "original_name": o.original_name})
-        })
-        .collect();
-    let mut result = json!({
-        "source": source,
-        "document_number": number,
-        "number_confidence": (number_conf * 100.0).round() / 100.0,
-        "number_source": number_source,
-        "number_suggestion_id": number_suggestion_id,
-        "total": total.map(fmt_amount),
-        "items_total": fmt_amount(sum(kept.clone())),
-        "consistent": consistent(kept, total),
-        "extraction": extraction,
-        "min_confidence": threshold,
-        "items": items,
-        "ai_used": ai_used,
-        "model": ai_used.then(|| ai.model_name(own).to_string()),
-    });
-    if !warnings.is_empty() {
-        result["warning"] = json!(warnings.join(" "));
-    }
-    // Pełny wynik + tekst dokumentu: potrzebne w zbiorze danych (za zgodą).
-    let id = ai.remember_from(own, user, "categorize", result.clone(), source, &doc_text);
-    result["categorization_id"] = json!(id);
-    crate::log!("categorize: {user} ({source}, pozycji {}, ai={ai_used})", out.len());
-    Ok(result)
+        let mut number_source = if number.is_empty() { "" } else { "ocr" };
+        let mut number_suggestion_id = String::new();
+        let answer = match number_thread {
+            Some(thread) => {
+                if !thread.is_finished() {
+                    postep.etap("Model kończy odczyt numeru dokumentu");
+                }
+                Some(thread.join().map_err(|_| Error::internal("wątek numeru dokumentu"))?)
+            }
+            None => local_number,
+        };
+        if let Some(answer) = answer {
+            ai_used = true;
+            match answer {
+                Ok(Krok::Zapytaj(question)) => return Ok(question),
+                Err(e) if !e.ai => return Err(e),
+                Err(e) => warnings.push(format!("Nie udało się odczytać numeru dokumentu przez AI ({}).", e.status)),
+                Ok(Krok::Wynik(out)) => {
+                    let ai_number = out.data["invoice_number"].as_str().unwrap_or("");
+                    let ai_conf = out.data["confidence"].as_f64().unwrap_or(0.0);
+                    if !ai_number.is_empty() && (number.is_empty() || ai_conf > number_conf) {
+                        (number, number_conf, number_source) = (ai_number.into(), ai_conf, "ai");
+                        number_suggestion_id = out.suggestion_id;
+                    }
+                }
+            }
+        }
+
+        // bez „POMIN”
+        let kept = rows.iter().zip(&out).filter(|(_, o)| o.category.as_deref() != Some(catmemory::IGNORE)).map(|(r, _)| r);
+        let items: Vec<Value> = out
+            .iter()
+            .enumerate()
+            .map(|(id, o)| {
+                json!({"id": id, "name": o.name, "amount": fmt_amount(o.amount), "category": o.category,
+                       "suggested": o.suggested, "confidence": o.confidence,
+                       "method": if o.category.is_none() { "none" } else { o.method },
+                       "original_name": o.original_name})
+            })
+            .collect();
+        let mut result = json!({
+            "source": source,
+            "document_number": number,
+            "number_confidence": (number_conf * 100.0).round() / 100.0,
+            "number_source": number_source,
+            "number_suggestion_id": number_suggestion_id,
+            "total": total.map(fmt_amount),
+            "items_total": fmt_amount(sum(kept.clone())),
+            "consistent": consistent(kept, total),
+            "extraction": extraction,
+            "min_confidence": threshold,
+            "items": items,
+            "ai_used": ai_used,
+            "model": ai_used.then(|| ai.model_name(own).to_string()),
+        });
+        if !warnings.is_empty() {
+            result["warning"] = json!(warnings.join(" "));
+        }
+        // Pełny wynik + tekst dokumentu: potrzebne w zbiorze danych (za zgodą).
+        let id = ai.remember_from(own, user, "categorize", result.clone(), source, &doc_text);
+        result["categorization_id"] = json!(id);
+        crate::log!("categorize: {user} ({source}, pozycji {}, ai={ai_used})", out.len());
+        Ok(result)
+    })
+}
+
+fn number_edges(text: &str) -> Option<String> {
+    let count = text.chars().count();
+    (count > NUMBER_HEAD_CHARS + NUMBER_TAIL_CHARS).then(|| {
+        let tail: String = text.chars().skip(count - NUMBER_TAIL_CHARS).collect();
+        format!("{}\n…\n{tail}", util::truncate(text, NUMBER_HEAD_CHARS))
+    })
 }
 
 #[derive(Deserialize, Default, Clone, Debug)]

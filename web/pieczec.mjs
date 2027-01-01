@@ -1,9 +1,7 @@
 // Pieczętowanie PDF: konwersja do skali szarości bez rasteryzacji oraz czerwony numer lp.
 
 const MARGINES = (10 * 72) / 25.4; // ~10 mm w punktach PDF
-const ROZMIAR_CZCIONKI = 16;
-const PAD_X = 4;
-const PAD_Y = 3;
+const ROZMIAR_CZCIONKI = 11;
 
 const WINANSI_DODATKOWE = new Set([
   0x20ac, 0x201a, 0x0192, 0x201e, 0x2026, 0x2020, 0x2021, 0x02c6, 0x2030,
@@ -326,15 +324,9 @@ export async function pieczetuj(PDFLib, doc, { lp = "", szary = false } = {}) {
 
     const szerTekstu = czcionka.widthOfTextAtSize(tekst, ROZMIAR_CZCIONKI);
     const wysBezDolnych = czcionka.heightAtSize(ROZMIAR_CZCIONKI, { descender: false });
-    const wysPelna = czcionka.heightAtSize(ROZMIAR_CZCIONKI);
-    const dolne = wysPelna - wysBezDolnych;
 
-    const boxW = szerTekstu + 2 * PAD_X;
-    const boxH = wysPelna + 2 * PAD_Y;
-    const boxX = szer - MARGINES - boxW;
-    const boxY = wys - MARGINES - boxH;
-    const textX = boxX + PAD_X;
-    const textY = boxY + PAD_Y + dolne;
+    const textX = szer - MARGINES - szerTekstu;
+    const textY = wys - MARGINES - wysBezDolnych;
 
     dodajStrumien(
       strona,
@@ -342,9 +334,6 @@ export async function pieczetuj(PDFLib, doc, { lp = "", szary = false } = {}) {
       [
         pushGraphicsState(),
         concatTransformationMatrix(...macierz),
-        setFillingRgbColor(1, 1, 1),
-        rectangle(boxX, boxY, boxW, boxH),
-        fill(),
         beginText(),
         setFillingRgbColor(0.85, 0, 0),
         setFontAndSize(fontKey, ROZMIAR_CZCIONKI),

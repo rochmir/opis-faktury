@@ -29,7 +29,8 @@ async function api(path, opts = {}) {
   }
   if (!resp.ok) {
     const body = await resp.json().catch(() => ({}));
-    const err = new Error(typeof body.detail === "string" ? body.detail : `Błąd ${resp.status}`);
+    const opis = [502, 504, 522, 524].includes(resp.status) ? `Serwer nie odpowiedział na czas (błąd ${resp.status}). Spróbuj ponownie.` : `Błąd ${resp.status}`;
+    const err = new Error(typeof body.detail === "string" ? body.detail : opis);
     err.status = resp.status;
     throw err;
   }
@@ -420,6 +421,8 @@ async function generate() {
   state.busy = true;
   $("btn-generate").disabled = true;
   setStatus("Generuję opis…");
+  const p = praca("Generuję opis", { stop: false });
+  p.etap("Przygotowuję załączniki");
   try {
     const amountInputs = [...document.querySelectorAll(".amount")];
     for (const row of document.querySelectorAll(".cat-row")) if (row.chk.checked) amountInputs.push(row.kwota);
@@ -439,22 +442,29 @@ async function generate() {
       source = "receipt_ocr";
       sourceText = await cachedReceiptText(photos);
     }
+    p.etap("Zapisuję w historii");
     const { context } = await sendJSON("/api/documents", "POST", {
       ...data,
       has_attachment: !!(file || photos.length),
       source,
       source_text: sourceText.slice(0, MAX_TEXT_CHARS),
     });
-    const blob = await mergePdf(receiptPdf, invoice, await renderDescription(context), data.lp);
+    p.etap("Składam stronę opisu (pierwszy raz trwa dłużej)");
+    const strona = await renderDescription(context);
+    p.etap("Łączę PDF");
+    const blob = await mergePdf(receiptPdf, invoice, strona, data.lp);
     const name = outputFilename(data.invoice_number);
     setResult(blob, name);
     setStatus(`Wygenerowano: ${name}`, "ok");
+    p.koniec(`Wygenerowano: ${name}`, "ok");
     state.aiSuggestionId = "";
     resetCategorization();   // nauka zapisana przy generowaniu; kolejne generowanie bez powiązania
     await loadMeta();
     refreshSuggestions();
   } catch (e) {
-    setStatus(e.message || "Nie udało się wygenerować opisu.", "error");
+    const tekst = e.message || "Nie udało się wygenerować opisu.";
+    setStatus(tekst, "error");
+    p.koniec(tekst, "error");
   } finally {
     state.busy = false;
     $("btn-generate").disabled = false;

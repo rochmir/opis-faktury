@@ -36,6 +36,7 @@ Zalogowany użytkownik pobiera je ze strony `/rozszerzenie`, razem z instrukcją
 | Wyciąg wysyłany do AI | tylko po podglądzie i zgodzie, tylko do własnego modelu. Model w chmurze dostaje go przez serwer, który treści nie zapisuje; model lokalny wprost z przeglądarki |
 | Faktura czytana przez AI | idzie do modelu od faktur albo na wspólny klucz. Przy modelu lokalnym nie trafia do chmury, ale tekst przechodzi przez serwer aplikacji, bo tam jest pamięć kategorii |
 | Skan bez tekstu | Gemini dostaje PDF, inne modele obrazy stron (do 10); model musi czytać obrazy |
+| Praca AI w toku | idzie w tle, więc limit czasu proxy (np. 100 s w Cloudflare) jej nie zrywa; wynik czeka w pamięci serwera do odebrania, nie na dysku. „Zatrzymaj” wstrzymuje kolejne zapytania, ale wysłanego już nie cofnie |
 | Hasło do opisu | bez utajniania; idzie do modelu od opisów albo na wspólny klucz |
 | Własne klucze API | na koncie, zaszyfrowane (AES-256-GCM). Każde konto ma własny klucz, do którego potrzebne są naraz hasło użytkownika i `KLUCZ_SZYFROWANIA`; same pliki serwera z `.env` nie wystarczą |
 

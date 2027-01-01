@@ -16,7 +16,7 @@ impl Default for AiConfig {
     fn default() -> Self {
         AiConfig {
             key: String::new(),
-            model: "gemini-2.5-flash".into(),
+            model: "gemini-3.5-flash-lite".into(),
             embed_model: "gemini-embedding-001".into(),
             rate_per_hour: 60,
             category_min_confidence: 0.9,

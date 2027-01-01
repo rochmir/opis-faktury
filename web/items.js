@@ -268,7 +268,7 @@ async function normalizeItemAmounts() {
 // ---------------------------------------------------------------- rozpoznawanie
 // Dokument → wynik /api/ai/categorize. Serwer prowadzi rozpoznawanie, ale modelu lokalnego nie dosięga:
 // wtedy odsyła pytanie (`zapytaj`), a my ponawiamy żądanie z odpowiedzią. null = użytkownik anulował.
-async function rozpoznajAi(doc) {
+async function rozpoznajAi(doc, p) {
   const { modele, zadania } = await pobierzModele();
   const model = modele.find((m) => m.id === zadania.fv);
   const utajniacz = modele.find((m) => m.id === zadania.utajnianie && m.lokalny);
@@ -276,7 +276,7 @@ async function rozpoznajAi(doc) {
   const dodatki = {}, mapa = new Map();
   let obrazy = [], { text, md } = doc;
   if (doc.skan && ukrywaj) {   // obrazu nie da się utajnić, więc wychodzi tylko tekst
-    setStatus("Odczytuję tekst ze skanu…");
+    p.etap("Odczytuję tekst ze skanu");
     text = md = doc.md = await tekstSkanu(doc.skan);
     if (text.replace(/\s/g, "").length < MIN_PDF_TEXT_CHARS) throw new Error("Nie udało się odczytać tekstu ze skanu, a obrazu z danymi osobowymi nie wysyłam.");
   } else if (doc.skan && (!model || model.dostawca === "gemini")) {
@@ -289,9 +289,9 @@ async function rozpoznajAi(doc) {
     const [{ wskazDane }, { ukryj }] = await Promise.all([import("/static/utajnij.mjs"), import("/static/ukryj.mjs")]);
     let fragmenty;
     try {
-      fragmenty = await wskazDane(md, (i, t) => zapytajModel(utajniacz, i, t), (i, n) => setStatus(`Model lokalny szuka danych osobowych (${i} z ${n})…`));
+      fragmenty = await wskazDane(md, (i, t) => zapytajModel(p, utajniacz, i, t), (i, n) => p.etap(`Model lokalny szuka danych osobowych (${i} z ${n})`));
     } catch (e) { throw new Error(`Nic nie wysłano, bo utajnianie się nie udało: ${e.message}`); }
-    setStatus("Sprawdź, co zostanie wysłane.");
+    p.etap("Sprawdź, co zostanie wysłane");
     const zgoda = await podgladWysylki(model, md, { fragmenty, faktura: true, mapa });
     if (!zgoda) return null;
     md = zgoda.tekst;
@@ -299,13 +299,13 @@ async function rozpoznajAi(doc) {
   }
   const cialo = { ...(await categorizeRequest(doc.source, text, md)), ...dodatki, odpowiedzi: {} };
   let blad = "", r;
-  setStatus("Przypisuję kategorie…");
+  p.etap("Wysyłam dokument");
   for (let i = 0; i < 4; i++) {
-    try { r = await sendJSON("/api/ai/categorize", "POST", cialo); } catch (e) { throw blad ? new Error(blad) : e; }
+    try { r = await pracaAi("/api/ai/categorize", cialo, p); } catch (e) { throw blad ? new Error(blad) : e; }
     if (!r.zapytaj) break;
     const q = r.zapytaj;
-    setStatus(q.zadanie === "categorize_items" ? "Model lokalny przypisuje kategorie…" : "Model lokalny czyta dokument…");
-    try { cialo.odpowiedzi[q.zadanie] = await zapytajModel(model, q.instrukcja, q.tekst, q.obrazy ? obrazy : []); }
+    p.etap({ categorize_items: "Model lokalny przypisuje kategorie", invoice_number: "Model lokalny czyta numer dokumentu" }[q.zadanie] || "Model lokalny czyta pozycje");
+    try { cialo.odpowiedzi[q.zadanie] = await zapytajModel(p, model, q.instrukcja, q.tekst, q.obrazy ? obrazy : []); }
     catch (e) { blad = e.message; cialo.odpowiedzi[q.zadanie] = ""; }
   }
   if (r.zapytaj) throw new Error("Ustawienia modeli zmieniły się w trakcie. Spróbuj ponownie.");
@@ -330,16 +330,23 @@ async function recognizeItems() {
   state.busy = true;
   $("btn-categorize").disabled = true;
   $("btn-categorize").classList.add("loading");
-  setStatus("Rozpoznaję pozycje… może to chwilę potrwać.");
+  const p = praca("Rozpoznaję pozycje");
+  const koniec = (tekst, cls) => { setStatus(tekst, cls); p.koniec(tekst, cls); };
+  setStatus("Rozpoznaję pozycje…");
   try {
-    const doc = photos.length ? await readReceipts(photos, setStatus) : await readInvoice(file);
-    const r = await rozpoznajAi(doc);
-    if (!r) { setStatus("Anulowano. Nic nie wysłano."); return; }
-    if (!r.document_number && doc.number) {
-      r.document_number = doc.number;
-      r.number_source = "ocr";
-    }
-    r.buyer_check = await buyerCheckFor(doc.md, photos.length ? "receipt" : "pdf").catch(() => null);
+    const r = await p.wykonaj(async () => {
+      p.etap("Czytam dokument");
+      const doc = photos.length ? await readReceipts(photos, p.etap) : await readInvoice(file);
+      const r = await rozpoznajAi(doc, p);
+      if (!r) return null;
+      if (!r.document_number && doc.number) {
+        r.document_number = doc.number;
+        r.number_source = "ocr";
+      }
+      r.buyer_check = await buyerCheckFor(doc.md, photos.length ? "receipt" : "pdf").catch(() => null);
+      return r;
+    });
+    if (!r) { koniec("Anulowano. Nic nie wysłano."); return; }
     cat.list = (r.items || []).map((x) => ({
       id: ++cat.seq, name: x.name || "", raw_name: x.name || "", original_name: x.original_name || "", amount: x.amount || "",
       category: x.category || null, ai_category: x.category || null,
@@ -366,9 +373,10 @@ async function recognizeItems() {
     if (r.document_number && $("invoice-number").value.trim() === r.document_number) msg += ` Numer dokumentu: ${r.document_number}.`;
     if (r.consistent === false && cat.list.length) msg += " Suma pozycji różni się od sumy z dokumentu.";
     msg += " Sprawdź przed wygenerowaniem opisu.";
-    setStatus(msg, un || r.consistent === false || !cat.list.length ? "error" : "ok");
+    koniec(msg, un || r.consistent === false || !cat.list.length ? "error" : "ok");
   } catch (e) {
-    setStatus(e.status === 429 ? "Za dużo zapytań do AI, spróbuj później." : (e.message || "Nie udało się rozpoznać pozycji."), "error");
+    if (p.signal.aborted) koniec("Zatrzymano. Formularz bez zmian.");
+    else koniec(e.message || "Nie udało się rozpoznać pozycji.", "error");
   } finally {
     state.busy = false;
     $("btn-categorize").disabled = false;

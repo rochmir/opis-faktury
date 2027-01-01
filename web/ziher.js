@@ -87,25 +87,27 @@ async function suggestDescription(row) {
   const info = (tekst, cls = "muted") => el("span", { className: `small ${cls}`, role: "status" }, tekst);
   if (!haslo) { pokaz(info("Wpisz najpierw krótkie hasło, np. „chleb i masło, biwak”.")); row.cel.focus(); return; }
   row.aiBtn.disabled = true;
-  pokaz(info("Układam opis…"));
+  pokaz();
+  const p = praca("AI układa opis", { host: box });
+  p.etap("Czekam na model");
   try {
-    const modele = await pobierzModele();
-    const wlasny = modele.modele.find((m) => m.id === modele.zadania.opis);
-    let propozycje;
-    if (wlasny?.lokalny) {
+    let propozycje = await p.wykonaj(async () => {
+      const modele = await pobierzModele();
+      const wlasny = modele.modele.find((m) => m.id === modele.zadania.opis);
+      if (!wlasny?.lokalny) return (await pracaAi("/api/ai/opis", { haslo, kategoria: row.key }, p)).propozycje;
       const { instrukcja } = await getJSON("/api/ai/opis/instrukcja");
       const kat = state.meta.categories.find((c) => c.key === row.key);
-      const odp = await zapytajModel(wlasny, instrukcja, `Kategoria: ${kat.label}\nHasło autora: ${haslo}`);
-      propozycje = JSON.parse(odp.slice(odp.indexOf("{"), odp.lastIndexOf("}") + 1)).propozycje;
-    } else {
-      ({ propozycje } = await sendJSON("/api/ai/opis", "POST", { haslo, kategoria: row.key }));
-    }
+      const odp = await zapytajModel(p, wlasny, instrukcja, `Kategoria: ${kat.label}\nHasło autora: ${haslo}`);
+      return JSON.parse(odp.slice(odp.indexOf("{"), odp.lastIndexOf("}") + 1)).propozycje;
+    });
     propozycje = (Array.isArray(propozycje) ? propozycje : []).filter((p) => typeof p === "string" && p.trim()).slice(0, 3);
     if (!propozycje.length) throw new Error("Brak propozycji. Spróbuj innego hasła.");
     pokaz(...propozycje.map((p) => el("button", { type: "button", onclick: () => { row.cel.value = p.trim().slice(0, 200); box.hidden = true; row.cel.focus(); } }, p.trim().slice(0, 200))));
   } catch (e) {
-    pokaz(info(e instanceof SyntaxError ? "Model zwrócił nieczytelną odpowiedź. Spróbuj ponownie." : e.message, "error"));
+    if (p.signal.aborted) pokaz(info("Zatrzymano."));
+    else pokaz(info(e instanceof SyntaxError ? "Model zwrócił nieczytelną odpowiedź. Spróbuj ponownie." : e.message, "error"));
   } finally {
+    p.koniec();
     row.aiBtn.disabled = !row.chk.checked;
   }
 }

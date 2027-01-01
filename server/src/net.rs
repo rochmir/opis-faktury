@@ -58,7 +58,7 @@ fn agent(timeout_s: u64) -> ureq::Agent {
 
 impl Net for RealNet {
     fn gemini(&self, url: &str, key: &str, body: &Value) -> Result<Value, String> {
-        let mut response = keyed_agent(30).post(url).header("x-goog-api-key", key).send_json(body).map_err(|e| e.to_string())?;
+        let mut response = keyed_agent(90).post(url).header("x-goog-api-key", key).send_json(body).map_err(|e| e.to_string())?;
         response.body_mut().read_json().map_err(|e| e.to_string())
     }
 

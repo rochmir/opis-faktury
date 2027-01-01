@@ -82,9 +82,9 @@ async function stworzKolorowyPdf({ obrot = 0, dziedziczObrot = false, cropBox = 
 function sprawdzPrawyGorny(element, viewport, oczekiwanyTekst, opis = "") {
   assert.ok(element, `Brak napisu "${oczekiwanyTekst}" (${opis})`);
   assert.equal(element.str, oczekiwanyTekst);
-  assert.ok(element.m[0] > 14 && element.m[0] < 18, `Oczekiwano prostego tekstu ~16pt, m[0]=${element.m[0]} (${opis})`);
+  assert.ok(element.m[0] > 10 && element.m[0] < 12, `Oczekiwano prostego tekstu ~11pt, m[0]=${element.m[0]} (${opis})`);
   assert.ok(Math.abs(element.m[1]) < 0.1, `Oczekiwano tekstu poziomego, m[1]=${element.m[1]} (${opis})`);
-  assert.ok(element.m[3] < -14 && element.m[3] > -18, `Oczekiwano tekstu nieodwroconego, m[3]=${element.m[3]} (${opis})`);
+  assert.ok(element.m[3] < -10 && element.m[3] > -12, `Oczekiwano tekstu nieodwroconego, m[3]=${element.m[3]} (${opis})`);
 
   const odPrawej = viewport.width - (element.x + element.width);
   assert.ok(odPrawej > 20 && odPrawej < 45, `Odleglosc od prawej krawedzi=${odPrawej} (${opis})`);
@@ -134,6 +134,10 @@ test("szary=true dodaje grupe RGB, ExtGState /Color, chroni przed wyciekiem CTM 
   const idxGs = strumien1.indexOf(" gs");
   const idxCzerwony = strumien1.indexOf("0.85 0 0 rg");
   assert.ok(idxGs > -1 && idxCzerwony > idxGs, "Czerwony lp musi byc rysowany po warstwie szarej");
+
+  // Po warstwie szarej nie ma juz wypelnien: numer lezy na tresci bez bialego tla
+  const poSzarym = strumien1.slice(strumien1.indexOf("Q", idxGs));
+  assert.ok(!/\bre\b|1 1 1 rg/.test(poSzarym), "Numer lp nie moze miec tla");
 
   // Wektorowy tekst nadal wybieralny, a numer lp w prawym gornym rogu mimo wycieku CTM
   const s1 = await odczytajStronePdfjs(bytes, 1);

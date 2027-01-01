@@ -10,19 +10,20 @@ function el(tag, props = {}, ...dzieci) {
 const pobierzModele = () => getJSON("/api/modele");
 
 // Model w chmurze woła serwer (tam jest klucz), lokalny tylko przeglądarka.
-// `obrazy`: strony JPEG w base64, tylko dla modelu lokalnego.
-async function zapytajModel(model, instrukcja, tekst, obrazy = []) {
-  if (!model.lokalny) return (await sendJSON("/api/ai/przekaz", "POST", { model_id: model.id, instrukcja, tekst })).tekst;
+// `p`: panel z praca(); `obrazy`: strony JPEG w base64, tylko dla modelu lokalnego.
+async function zapytajModel(p, model, instrukcja, tekst, obrazy = []) {
+  if (!model.lokalny) return (await pracaAi("/api/ai/przekaz", { model_id: model.id, instrukcja, tekst }, p)).tekst;
   const content = obrazy.length
     ? [{ type: "text", text: tekst }, ...obrazy.map((o) => ({ type: "image_url", image_url: { url: `data:image/jpeg;base64,${o}` } }))]
     : tekst;
   let resp;
   try {
     resp = await fetch(`${model.adres.replace(/\/+$/, "")}/chat/completions`, {
-      method: "POST", headers: { "Content-Type": "application/json" }, credentials: "omit", referrerPolicy: "no-referrer",
+      method: "POST", signal: p.signal, headers: { "Content-Type": "application/json" }, credentials: "omit", referrerPolicy: "no-referrer",
       body: JSON.stringify({ model: model.model, messages: [{ role: "system", content: instrukcja }, { role: "user", content }] }),
     });
   } catch (e) {
+    p.signal.throwIfAborted();
     throw new Error("Nie mogę połączyć się z modelem lokalnym. Sprawdź, czy działa, czy ma włączone CORS dla tej strony i czy po dodaniu modelu strona została odświeżona.");
   }
   if (!resp.ok) throw new Error(`Model lokalny zwrócił błąd ${resp.status}.${obrazy.length ? " To skan: potrzebny jest model, który czyta obrazy." : ""}`);

@@ -438,6 +438,8 @@ impl CategoryMemory {
         if k == 0 || live.is_empty() {
             return Ok(vec![Vec::new(); names.len()]);
         }
+        // Pusta pamięć: nie ma z czym porównywać, więc nie czekamy na embeddingi.
+        let embed = embed && !cached(&mut self.lock(), &self.emb_model)?.is_empty();
         let mut vectors = if embed { self.embed_texts(&live) } else { Vec::new() }.into_iter();
         let queries: Vec<Option<Vec<f32>>> =
             norms.iter().map(|n| if n.is_empty() { None } else { vectors.next().flatten() }).collect();

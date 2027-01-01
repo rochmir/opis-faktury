@@ -71,13 +71,13 @@ async fn text_path_urlencoded_and_multipart() {
     assert_eq!(r.status, 200, "{}", r.text());
     let body = r.json();
     assert_eq!((&body["invoice_number"], &body["document_type"], &body["confidence"], &body["model"]),
-               (&json!("FV/7/2026"), &json!("faktura"), &json!(0.93), &json!("gemini-2.5-flash")));
+               (&json!("FV/7/2026"), &json!("faktura"), &json!(0.93), &json!("gemini-3.5-flash-lite")));
     assert!(!body["suggestion_id"].as_str().unwrap().is_empty());
     let r = c.send("POST", "/api/ai/invoice-number", "application/x-www-form-urlencoded", b"text=Faktura+2".to_vec()).await;
     assert_eq!(r.status, 200);
     let calls = s.net.calls.lock().unwrap();
     let (url, request) = &calls[0];
-    assert!(url.ends_with("/models/gemini-2.5-flash:generateContent"));
+    assert!(url.ends_with("/models/gemini-3.5-flash-lite:generateContent"));
     assert!(!url.contains("tajny-klucz"));
     assert_eq!(request["generationConfig"]["responseMimeType"], "application/json");
     let prompt = request["contents"][0]["parts"][0]["text"].as_str().unwrap();
@@ -205,7 +205,7 @@ async fn sidecar_with_accepted_suggestion() {
     assert_eq!(rec["labels"]["categories"][0]["key"], "MAT");
     assert!(rec["labels"].get("ai_suggestion_id").is_none());
     assert_eq!(rec["ai"]["invoice_number"], json!({"suggested": "FV/7/2026", "document_type": "faktura",
-        "confidence": 0.93, "model": "gemini-2.5-flash", "accepted": true}));
+        "confidence": 0.93, "model": "gemini-3.5-flash-lite", "accepted": true}));
     assert!(!c.get("/api/history").await.text().contains("ai_suggestion_id"));
 }
 

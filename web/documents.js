@@ -139,7 +139,7 @@ async function categorizeRequest(source, text, serverText = text) {
 async function readReceipts(photos, progress) {
   const texts = [];
   for (let i = 0; i < photos.length; i++) {
-    progress(`Odczytuję tekst ze zdjęcia ${i + 1} z ${photos.length}…`);
+    progress(`Odczytuję tekst ze zdjęcia ${i + 1} z ${photos.length}`);
     texts.push(await ocrPhoto(photos[i]));
   }
   const { number } = await core("find_receipt_number", texts[0]);

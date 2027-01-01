@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 use std::net::SocketAddr;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use axum::Router;
@@ -41,6 +41,10 @@ pub struct FakeNet {
     /// Surowa odpowiedź zamiast powyższych.
     pub raw: Mutex<Option<Value>>,
     pub fail: Mutex<bool>,
+    /// Model nie zna poziomu „minimal”: odpowiada 400.
+    pub bez_minimal: AtomicBool,
+    /// Odpowiedzi czekają, aż test zdejmie blokadę.
+    pub wstrzymaj: AtomicBool,
     pub sheet: Mutex<Vec<u8>>,
     pub fetched: Mutex<Vec<String>>,
     pub captcha_tokens: Mutex<Vec<String>>,
@@ -63,6 +67,8 @@ impl Default for FakeNet {
             opis: Mutex::new(json!({"propozycje": []})),
             raw: Default::default(),
             fail: Default::default(),
+            bez_minimal: Default::default(),
+            wstrzymaj: Default::default(),
             sheet: Default::default(),
             fetched: Default::default(),
             captcha_tokens: Default::default(),
@@ -80,11 +86,22 @@ pub fn instruction(body: &Value) -> &str {
     body["systemInstruction"]["parts"][0]["text"].as_str().unwrap_or("")
 }
 
+pub fn poziom(body: &Value) -> &str {
+    body["generationConfig"]["thinkingConfig"]["thinkingLevel"].as_str().unwrap_or("")
+}
+
 fn pary(list: &[(&str, &str)]) -> Vec<(String, String)> {
     list.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect()
 }
 
 impl FakeNet {
+    fn odrzuca(&self, body: &Value) -> bool {
+        while self.wstrzymaj.load(Ordering::SeqCst) {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        self.bez_minimal.load(Ordering::SeqCst) && poziom(body) == "minimal"
+    }
+
     fn trasa(&self, url: &str) -> Option<Value> {
         let path = url.split('?').next().unwrap();
         self.trasy.lock().unwrap().iter().find(|t| path.ends_with(t.0)).map(|t| t.1.clone())
@@ -115,6 +132,9 @@ impl Net for FakeNet {
             let n = body["requests"].as_array().unwrap().len();
             return Ok(json!({"embeddings": vec![json!({"values": [0.1, 0.2]}); n]}));
         }
+        if self.odrzuca(body) {
+            return Err("http status: 400".into());
+        }
         if *self.fail.lock().unwrap() {
             return Err(format!("{key} connection refused"));
         }
@@ -137,6 +157,9 @@ impl Net for FakeNet {
     fn post_json(&self, url: &str, headers: &[(&str, &str)], body: &Value) -> Result<Value, NetError> {
         let headers = headers.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
         self.posts.lock().unwrap().push(Post { url: url.into(), headers, body: body.clone() });
+        if self.odrzuca(body) {
+            return Err(NetError::Status(400));
+        }
         if let Some(reply) = self.trasa(url) {
             return Ok(reply);
         }

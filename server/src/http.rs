@@ -23,7 +23,7 @@ use crate::categorize::{self, LearnItem};
 use crate::druzyna::{self, DruzynaIn};
 use crate::modele::{self, ModelIn, Wybor, ZadaniaIn};
 use crate::service::{self, DocumentIn};
-use crate::{App, Error, Result, collect, google, ksef, profiles, rozszerzenie, sejf, session, users, util};
+use crate::{App, Error, Result, collect, google, ksef, prace, profiles, rozszerzenie, sejf, session, users, util};
 
 const MAX_AI_TEXT_CHARS: usize = 100_000;
 const MIB: usize = 1024 * 1024;
@@ -775,8 +775,43 @@ async fn ai_invoice_number(State(app): Shared, User(user): User, Sejf(sejf): Sej
     .await
 }
 
-async fn ai_categorize(State(app): Shared, User(user): User, Sejf(sejf): Sejf, Json(body): Json<categorize::Request>) -> Reply {
-    blocking(move || ok(categorize::run(&app, &user, sejf.as_ref(), body)?)).await
+#[derive(Deserialize)]
+struct Tlo {
+    /// `?tlo=1`: odpowiedź to numer pracy, a wynik odbiera się z `/api/ai/praca/{id}`.
+    #[serde(default)]
+    tlo: u8,
+}
+
+async fn ai_work(
+    app: Arc<App>,
+    user: String,
+    tlo: &Tlo,
+    f: impl FnOnce(&App, &str, &prace::Postep) -> Result<Value> + Send + 'static,
+) -> Reply {
+    let (worker, name) = (app.clone(), user.clone());
+    if tlo.tlo == 1 {
+        return ok(prace::zacznij(&app, &user, move |p| f(&worker, &name, p))?);
+    }
+    blocking(move || ok(f(&worker, &name, &prace::Postep::default())?)).await
+}
+
+async fn ai_work_state(State(app): Shared, User(user): User, Path(id): Path<String>) -> Reply {
+    ok(prace::stan(&app, &user, &id)?)
+}
+
+async fn ai_work_stop(State(app): Shared, User(user): User, Path(id): Path<String>) -> Reply {
+    prace::usun(&app, &user, &id);
+    ok(json!({"ok": true}))
+}
+
+async fn ai_categorize(
+    State(app): Shared,
+    User(user): User,
+    Sejf(sejf): Sejf,
+    Query(tlo): Query<Tlo>,
+    Json(body): Json<categorize::Request>,
+) -> Reply {
+    ai_work(app, user, &tlo, move |app, user, p| categorize::run(app, user, sejf.as_ref(), p, body)).await
 }
 
 #[derive(Deserialize)]
@@ -786,16 +821,16 @@ struct ForwardIn {
     tekst: String,
 }
 
-async fn ai_forward(State(app): Shared, User(user): User, Sejf(sejf): Sejf, Json(body): Json<ForwardIn>) -> Reply {
+async fn ai_forward(State(app): Shared, User(user): User, Sejf(sejf): Sejf, Query(tlo): Query<Tlo>, Json(body): Json<ForwardIn>) -> Reply {
     max_len(&[("model_id", &body.model_id, 64), ("instrukcja", &body.instrukcja, 20_000), ("tekst", &body.tekst, 200_000)])?;
     if body.instrukcja.trim().is_empty() || body.tekst.trim().is_empty() {
         return Err(Error::user("Podaj instrukcję i tekst."));
     }
-    blocking(move || {
-        let own = modele::cloud(&app, &user, sejf.as_ref(), &body.model_id)?;
-        let text = app.ai.forward(&user, &own, &body.instrukcja, &body.tekst)?;
+    ai_work(app, user, &tlo, move |app, user, _| {
+        let own = modele::cloud(app, user, sejf.as_ref(), &body.model_id)?;
+        let text = app.ai.forward(user, &own, &body.instrukcja, &body.tekst)?;
         crate::log!("ai przekaz: {user}");
-        ok(json!({"tekst": text}))
+        Ok(json!({"tekst": text}))
     })
     .await
 }
@@ -808,7 +843,7 @@ struct DescribeIn {
     pozycje: Vec<String>,
 }
 
-async fn ai_describe(State(app): Shared, User(user): User, Sejf(sejf): Sejf, Json(body): Json<DescribeIn>) -> Reply {
+async fn ai_describe(State(app): Shared, User(user): User, Sejf(sejf): Sejf, Query(tlo): Query<Tlo>, Json(body): Json<DescribeIn>) -> Reply {
     max_len(&[("haslo", &body.haslo, 300), ("kategoria", &body.kategoria, 10)])?;
     if body.pozycje.len() > ai::MAX_ITEMS {
         return Err(Error::new(422, "Za dużo pozycji."));
@@ -834,17 +869,17 @@ async fn ai_describe(State(app): Shared, User(user): User, Sejf(sejf): Sejf, Jso
             text.push_str(&util::squash_spaces(name));
         }
     }
-    blocking(move || {
-        let own = match modele::for_descriptions(&app, &user, sejf.as_ref())? {
+    ai_work(app, user, &tlo, move |app, user, _| {
+        let own = match modele::for_descriptions(app, user, sejf.as_ref())? {
             Wybor::Wspolny => None,
             Wybor::Wlasny(own) => Some(own),
             Wybor::Lokalny(_) => {
                 return Err(Error::new(409, "Do opisów wybrano model lokalny — wywołuje go przeglądarka."));
             }
         };
-        let out = app.ai.run(&user, own.as_ref(), &ai::OPIS, Input::Text(&text), None, false)?;
+        let out = app.ai.run(user, own.as_ref(), &ai::OPIS, Input::Text(&text), None, false)?;
         crate::log!("ai opis: {user}");
-        ok(out.data)
+        Ok(out.data)
     })
     .await
 }
@@ -1121,6 +1156,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/ai/categorize", post(ai_categorize).layer(DefaultBodyLimit::max(36 * MIB)))
         .route("/api/ai/przekaz", post(ai_forward).layer(DefaultBodyLimit::max(4 * MIB)))
         .route("/api/ai/opis", post(ai_describe))
+        .route("/api/ai/praca/{id}", get(ai_work_state).delete(ai_work_stop))
         .route("/api/ai/opis/instrukcja", get(ai_describe_instruction))
         .route("/api/modele", get(get_models).post(add_model))
         .route("/api/modele/zadania", put(set_model_tasks))

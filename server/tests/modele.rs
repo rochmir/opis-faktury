@@ -286,7 +286,8 @@ async fn przekaz_ksztalt_zadan_dostawcow() {
             "https://generativelanguage.googleapis.com/v1beta/models/m-1:generateContent",
             vec![("x-goog-api-key".into(), SEKRET.into())],
             json!({"systemInstruction": {"parts": [{"text": "Porównaj"}]},
-                   "contents": [{"role": "user", "parts": [{"text": "wiersz 1"}]}]}),
+                   "contents": [{"role": "user", "parts": [{"text": "wiersz 1"}]}],
+                   "generationConfig": {"thinkingConfig": {"thinkingLevel": "low"}}}),
             json!({"candidates": [{"content": {"parts": [{"text": "wynik"}]}}]}),
         ),
     ];
@@ -438,8 +439,9 @@ async fn skan_jako_obrazy_u_kazdego_dostawcy() {
         let content = posts[0].body["messages"].as_array().unwrap().last().unwrap()["content"].clone();
         assert_eq!(content[0]["type"], "text", "{provider}");
         assert_eq!((&content[1], &content[2]), (&image, &image), "{provider}");
-        // Kategorie to sam tekst.
-        assert!(posts.last().unwrap().body["messages"].as_array().unwrap().last().unwrap()["content"].is_string());
+        // Pozycje i numer czytane są ze skanu (równolegle), a kategorie to sam tekst.
+        let text_only = |p: &&Post| p.body["messages"].as_array().unwrap().last().unwrap()["content"].is_string();
+        assert_eq!((posts.len(), posts.iter().filter(text_only).count()), (3, 1), "{provider}");
     }
     for bad in [json!(vec![JPEG; 11]), json!(["JVBERi0xLjQ="]), json!(["@@"])] {
         let r = c.post("/api/ai/categorize", json!({"source": "pdf_text", "text": "", "obrazy": bad})).await;

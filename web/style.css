@@ -384,3 +384,25 @@ table.users td input[type=checkbox] { width: 18px; height: 18px; accent-color: v
 @media (max-width: 900px) { #wyciagi, #modele { width: calc(100vw - 16px); padding: 10px; } .w-nowy { min-width: 200px; } }
 header.top .logo { display: block; border-radius: 7px; }
 header.top h1, .login-card h1 { font-size: 20px; letter-spacing: 0; }
+
+/* ---------- panel pracy (praca.js) ---------- */
+.praca { background: var(--card); border: 1px solid var(--border); border-left: 4px solid var(--red); border-radius: 10px; padding: 12px 14px; }
+.praca.dolna {
+  position: fixed; z-index: 40; right: 16px; bottom: max(16px, env(safe-area-inset-bottom));
+  width: min(440px, calc(100vw - 32px)); max-height: 60vh; overflow: auto; box-shadow: 0 8px 28px rgba(0, 0, 0, .28);
+}
+.praca-host { position: sticky; top: 0; z-index: 2; }
+.praca-glowa { display: flex; align-items: center; gap: 10px; }
+.praca-glowa strong { flex: 1; min-width: 0; font-size: 15px; }
+.praca-glowa button { min-height: 36px; }
+.praca-czas { font-variant-numeric: tabular-nums; color: var(--muted); }
+.praca-krecik { flex: none; width: 20px; height: 20px; border: 3px solid var(--red); border-right-color: transparent; border-radius: 50%; animation: spin .9s linear infinite; }
+.praca ol { list-style: none; margin: 8px 0 0; padding: 0; color: var(--muted); font-size: 13px; }
+.praca li::before { content: "✓ "; color: var(--ok); }
+.praca p { margin: 6px 0 0; }
+.praca-teraz { font-weight: 600; overflow-wrap: anywhere; }
+.praca.koniec .praca-teraz { font-weight: 400; }
+.praca.koniec.ok { border-left-color: var(--ok); }
+.praca.koniec.error { border-left-color: var(--error); }
+.praca.koniec.zwykla { border-left-color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { .praca-krecik { animation-duration: 4s; } }
