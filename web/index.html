@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>VATra</title>
   <link rel="icon" href="/icon.png">
-  <link rel="stylesheet" href="/static/style.css?v=14">
-  <script src="/static/theme.js?v=14"></script>
+  <link rel="stylesheet" href="/static/style.css?v=15">
+  <script src="/static/theme.js?v=15"></script>
 </head>
 <body>
 <div class="layout">
@@ -181,10 +181,11 @@
   <p class="muted small">Klucz zapisuje się zaszyfrowany na Twoim koncie i nigdy nie jest pokazywany w całości. Bez własnego modelu działają tylko podstawowe funkcje na wspólnym kluczu: numer faktury, kategorie i krótki opis.</p>
   <div class="table-wrap">
     <table class="users">
-      <thead><tr><th>Nazwa</th><th>Dostawca</th><th>Model</th><th>Klucz</th><th>Ukrywanie danych</th><th></th></tr></thead>
+      <thead><tr><th>Nazwa</th><th>Dostawca</th><th>Model</th><th>Klucz</th><th>Zajmuje się</th><th>Dostaje dane</th><th></th></tr></thead>
       <tbody id="m-lista"></tbody>
     </table>
   </div>
+  <p class="small" id="m-wolne"></p>
   <form id="m-form">
     <h3 id="m-tytul">Dodaj model</h3>
     <div class="grid2">
@@ -196,17 +197,18 @@
       <label for="m-adres">Adres:</label><input id="m-adres" type="url" maxlength="300" placeholder="http://localhost:11434/v1">
       <label for="m-klucz">Klucz API:</label><input id="m-klucz" type="password" maxlength="500" autocomplete="off">
     </div>
-    <label class="check"><input type="checkbox" id="m-ukrywaj"> <span>Ukrywaj dane z wyciągów przed wysłaniem (nazwiska, konta, adresy, telefony)</span></label>
+    <fieldset class="m-funkcje">
+      <legend>Czym się zajmuje</legend>
+      <label class="check"><input type="checkbox" id="m-f-fv"> <span>Faktury i paragony <span class="muted small"></span></span></label>
+      <label class="check"><input type="checkbox" id="m-f-opis"> <span>Opisy z hasła <span class="muted small"></span></span></label>
+      <label class="check"><input type="checkbox" id="m-f-wyciagi"> <span>Wyciągi bankowe <span class="muted small"></span></span></label>
+      <label class="check"><input type="checkbox" id="m-f-utajnianie"> <span>Utajnianie danych: wskazuje dane osobowe, zanim wyciąg albo faktura trafi do innego modelu <span class="muted small"></span></span></label>
+      <p class="muted small" id="m-f-info">Utajnianiem może się zająć tylko model lokalny.</p>
+    </fieldset>
+    <label class="check"><input type="checkbox" id="m-ukrywaj"> <span>Ten model dostaje dane utajnione (bez nazwisk, kont, adresów, telefonów). Faktury są utajniane tylko wtedy, gdy zajmuje się tym model lokalny; wyciągi także bez niego, wbudowaną listą słów.</span></label>
     <p class="small error" id="m-ostrzezenie" hidden>Nazwiska rodziców i dzieci oraz numery kont trafią do dostawcy w chmurze.</p>
     <div class="row"><button class="primary" id="btn-m-zapisz">Dodaj</button><button type="button" id="btn-m-anuluj" hidden>Anuluj edycję</button><span class="status small grow" id="m-status" role="status"></span></div>
   </form>
-  <div class="sep"></div>
-  <h3>Który model do czego</h3>
-  <div class="grid2">
-    <label for="m-z-opis">Opisy z hasła:</label><select id="m-z-opis"></select>
-    <label for="m-z-fv">Faktury i paragony:</label><select id="m-z-fv"></select>
-    <label for="m-z-wyciagi">Wyciągi bankowe:</label><select id="m-z-wyciagi"></select>
-  </div>
   <div class="foot"><button type="button" data-zamknij>Zamknij</button></div>
 </dialog>
 
@@ -258,6 +260,11 @@
     <h3>Ukryte</h3>
     <p class="muted small">Kliknij słowo, które nie jest daną osobową, żeby AI je widziało. Wybór zapamiętam.</p>
     <div class="w-ukryte" id="w-ukryte"></div>
+    <details id="w-widoczne-box">
+      <summary>Zostaną widoczne, a ich nie znam (<span id="w-widoczne-ile">0</span>)</summary>
+      <p class="muted small">Jeśli któreś wskazuje osobę, kliknij je, żeby je ukryć.</p>
+      <div class="w-ukryte" id="w-widoczne"></div>
+    </details>
   </div>
   <div class="foot"><button type="button" data-zamknij>Anuluj</button><button type="button" class="primary" id="btn-w-wyslij">Wyślij</button></div>
 </dialog>
@@ -476,14 +483,14 @@
   </form>
 </dialog>
 
-<script src="/static/documents.js?v=14"></script>
-<script src="/static/ziher.js?v=14"></script>
-<script src="/static/modele.js?v=14"></script>
-<script src="/static/wyciagi.js?v=14"></script>
-<script src="/static/app.js?v=14"></script>
-<script src="/static/items.js?v=14"></script>
-<script src="/static/account.js?v=14"></script>
-<script src="/static/history.js?v=14"></script>
-<script src="/static/receipt.js?v=14"></script>
+<script src="/static/documents.js?v=15"></script>
+<script src="/static/ziher.js?v=15"></script>
+<script src="/static/modele.js?v=15"></script>
+<script src="/static/wyciagi.js?v=15"></script>
+<script src="/static/app.js?v=15"></script>
+<script src="/static/items.js?v=15"></script>
+<script src="/static/account.js?v=15"></script>
+<script src="/static/history.js?v=15"></script>
+<script src="/static/receipt.js?v=15"></script>
 </body>
 </html>

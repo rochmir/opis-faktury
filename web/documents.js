@@ -8,6 +8,7 @@ const MAX_INVOICE_BYTES = 25 * 1024 * 1024;
 const MAX_TEXT_CHARS = 100000;     // tyle tekstu przyjmuje serwer
 const MAX_ITEMS = 300;
 const MIN_PDF_TEXT_CHARS = 20;     // mniej = skan bez warstwy tekstu
+const MAX_SCAN_PAGES = 10;         // jak na serwerze
 const OCR_PAD = 30;                // biała ramka: Tesseract gubi znaki przy krawędzi
 const A4_PT = [595.28, 841.89];
 const A4_PX = [2480, 3508];
@@ -134,7 +135,7 @@ async function categorizeRequest(source, text, serverText = text) {
   };
 }
 
-// Zdjęcia → { request: ciało /api/ai/categorize, number: numer paragonu z OCR }.
+// Zdjęcia → { source, text: dla parsera, md: dla AI, number: numer paragonu z OCR }.
 async function readReceipts(photos, progress) {
   const texts = [];
   for (let i = 0; i < photos.length; i++) {
@@ -143,7 +144,7 @@ async function readReceipts(photos, progress) {
   }
   const { number } = await core("find_receipt_number", texts[0]);
   const { plain, marked } = await mergeTexts(texts);
-  return { request: await categorizeRequest("receipt_ocr", plain, marked), number: number || "" };
+  return { source: "receipt_ocr", text: plain, md: marked, number: number || "" };
 }
 
 // ---------------------------------------------------------------- PDF faktury: tekst
@@ -187,10 +188,10 @@ function pageText(items) {
 
 const textCache = new WeakMap();   // File → Promise<{ text, md }>; md (z tabelami) idzie do AI
 
-async function extractText(file) {
+async function otworzPdf(file) {
   const bytes = await invoiceBytes(file);
   const pdfjs = await pdfjsLib();
-  const task = pdfjs.getDocument({
+  return pdfjs.getDocument({
     data: bytes,
     cMapUrl: `${VENDOR}/pdfjs/cmaps/`,
     cMapPacked: true,
@@ -198,6 +199,10 @@ async function extractText(file) {
     wasmUrl: `${VENDOR}/pdfjs/wasm/`,
     isEvalSupported: false,
   });
+}
+
+async function extractText(file) {
+  const task = await otworzPdf(file);
   try {
     const doc = await task.promise;
     const { pdfMd } = await import("/static/pdfmd.mjs");
@@ -232,16 +237,39 @@ function toBase64(blob) {
   });
 }
 
-// PDF faktury → { request }. Skan bez tekstu idzie w całości (pdf_base64) do AI.
+// Strony skanu jako obrazy: `uzyj(canvas)` dla każdej po kolei.
+async function stronySkanu(file, bok, uzyj) {
+  const task = await otworzPdf(file);
+  try {
+    const doc = await task.promise;
+    if (doc.numPages > MAX_SCAN_PAGES) throw new Error(`Skan ma za dużo stron (${doc.numPages}, maks. ${MAX_SCAN_PAGES}). Podziel plik.`);
+    const wynik = [];
+    for (let n = 1; n <= doc.numPages; n++) {
+      const page = await doc.getPage(n);
+      const { width, height } = page.getViewport({ scale: 1 });
+      const viewport = page.getViewport({ scale: bok / Math.max(width, height) });
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(viewport.width);
+      canvas.height = Math.round(viewport.height);
+      await page.render({ canvas, viewport }).promise;
+      wynik.push(await uzyj(canvas));
+      canvas.width = canvas.height = 0;
+    }
+    return wynik;
+  } finally {
+    await task.destroy();
+  }
+}
+const obrazySkanu = (file) => stronySkanu(file, 1568, async (c) => c.toDataURL("image/jpeg", 0.85).split(",")[1]);
+const tekstSkanu = async (file) => (await stronySkanu(file, A4_PX[1], async (c) => (await (await ocrWorker()).recognize(c)).data.text)).join("\n\n").trim();
+
+// PDF faktury → jak readReceipts; skan bez warstwy tekstu → { skan: plik }.
 async function readInvoice(file) {
   const { text, md } = await pdfContent(file);
   if (text.replace(/\s/g, "").length >= MIN_PDF_TEXT_CHARS) {
-    return { request: await categorizeRequest("pdf_text", text, md), number: "" };
+    return { source: "pdf_text", text, md, number: "" };
   }
-  return {
-    request: { source: "pdf_text", text: "", items: [], items_total: null, pdf_base64: await toBase64(file) },
-    number: "",
-  };
+  return { source: "pdf_text", text: "", md: "", number: "", skan: file };
 }
 
 // ---------------------------------------------------------------- wynikowy PDF

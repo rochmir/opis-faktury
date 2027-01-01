@@ -428,12 +428,17 @@ impl CategoryMemory {
 
     /// Dla każdej nazwy `k` najbliższych zweryfikowanych `(nazwa, kategoria)`; jedno `embed`.
     pub fn neighbors_many(&self, names: &[&str], k: usize) -> Result<Vec<Vec<(String, String)>>> {
+        self.neighbors(names, k, true)
+    }
+
+    /// `embed: false` = nazwy nie wychodzą z serwera (samo podobieństwo tekstu).
+    pub fn neighbors(&self, names: &[&str], k: usize, embed: bool) -> Result<Vec<Vec<(String, String)>>> {
         let norms: Vec<String> = names.iter().map(|n| normalize(n)).collect();
         let live: Vec<String> = norms.iter().filter(|n| !n.is_empty()).cloned().collect();
         if k == 0 || live.is_empty() {
             return Ok(vec![Vec::new(); names.len()]);
         }
-        let mut vectors = self.embed_texts(&live).into_iter();
+        let mut vectors = if embed { self.embed_texts(&live) } else { Vec::new() }.into_iter();
         let queries: Vec<Option<Vec<f32>>> =
             norms.iter().map(|n| if n.is_empty() { None } else { vectors.next().flatten() }).collect();
         let mut inner = self.lock();

@@ -266,6 +266,59 @@ async function normalizeItemAmounts() {
 }
 
 // ---------------------------------------------------------------- rozpoznawanie
+// Dokument → wynik /api/ai/categorize. Serwer prowadzi rozpoznawanie, ale modelu lokalnego nie dosięga:
+// wtedy odsyła pytanie (`zapytaj`), a my ponawiamy żądanie z odpowiedzią. null = użytkownik anulował.
+async function rozpoznajAi(doc) {
+  const { modele, zadania } = await pobierzModele();
+  const model = modele.find((m) => m.id === zadania.fv);
+  const utajniacz = modele.find((m) => m.id === zadania.utajnianie && m.lokalny);
+  const ukrywaj = utajniacz && (!model || (!model.lokalny && model.ukrywaj));
+  const dodatki = {}, mapa = new Map();
+  let obrazy = [], { text, md } = doc;
+  if (doc.skan && ukrywaj) {   // obrazu nie da się utajnić, więc wychodzi tylko tekst
+    setStatus("Odczytuję tekst ze skanu…");
+    text = md = doc.md = await tekstSkanu(doc.skan);
+    if (text.replace(/\s/g, "").length < MIN_PDF_TEXT_CHARS) throw new Error("Nie udało się odczytać tekstu ze skanu, a obrazu z danymi osobowymi nie wysyłam.");
+  } else if (doc.skan && (!model || model.dostawca === "gemini")) {
+    dodatki.pdf_base64 = await toBase64(doc.skan);
+  } else if (doc.skan) {
+    obrazy = await obrazySkanu(doc.skan);
+    if (model.lokalny) dodatki.skan = true; else dodatki.obrazy = obrazy;
+  }
+  if (ukrywaj) {
+    const [{ wskazDane }, { ukryj }] = await Promise.all([import("/static/utajnij.mjs"), import("/static/ukryj.mjs")]);
+    let fragmenty;
+    try {
+      fragmenty = await wskazDane(md, (i, t) => zapytajModel(utajniacz, i, t), (i, n) => setStatus(`Model lokalny szuka danych osobowych (${i} z ${n})…`));
+    } catch (e) { throw new Error(`Nic nie wysłano, bo utajnianie się nie udało: ${e.message}`); }
+    setStatus("Sprawdź, co zostanie wysłane.");
+    const zgoda = await podgladWysylki(model, md, { fragmenty, faktura: true, mapa });
+    if (!zgoda) return null;
+    md = zgoda.tekst;
+    ({ tekst: text } = ukryj(text, zgoda.opcje));
+  }
+  const cialo = { ...(await categorizeRequest(doc.source, text, md)), ...dodatki, odpowiedzi: {} };
+  let blad = "", r;
+  setStatus("Przypisuję kategorie…");
+  for (let i = 0; i < 4; i++) {
+    try { r = await sendJSON("/api/ai/categorize", "POST", cialo); } catch (e) { throw blad ? new Error(blad) : e; }
+    if (!r.zapytaj) break;
+    const q = r.zapytaj;
+    setStatus(q.zadanie === "categorize_items" ? "Model lokalny przypisuje kategorie…" : "Model lokalny czyta dokument…");
+    try { cialo.odpowiedzi[q.zadanie] = await zapytajModel(model, q.instrukcja, q.tekst, q.obrazy ? obrazy : []); }
+    catch (e) { blad = e.message; cialo.odpowiedzi[q.zadanie] = ""; }
+  }
+  if (r.zapytaj) throw new Error("Ustawienia modeli zmieniły się w trakcie. Spróbuj ponownie.");
+  if (blad) r.warning = `${r.warning || ""} ${blad}`.trim();
+  if (mapa.size) {
+    const { odkryj } = await import("/static/ukryj.mjs");
+    const pokaz = (t) => t && odkryj(t, mapa);
+    r.document_number = pokaz(r.document_number);
+    for (const it of r.items || []) { it.name = pokaz(it.name); it.original_name = pokaz(it.original_name); }
+  }
+  return r;
+}
+
 async function recognizeItems() {
   if (state.busy) return;
   if (receipts.busy) { setStatus("Poczekaj, aż zdjęcia paragonu się wczytają.", "error"); return; }
@@ -280,13 +333,13 @@ async function recognizeItems() {
   setStatus("Rozpoznaję pozycje… może to chwilę potrwać.");
   try {
     const doc = photos.length ? await readReceipts(photos, setStatus) : await readInvoice(file);
-    setStatus("Przypisuję kategorie…");
-    const r = await sendJSON("/api/ai/categorize", "POST", doc.request);
+    const r = await rozpoznajAi(doc);
+    if (!r) { setStatus("Anulowano. Nic nie wysłano."); return; }
     if (!r.document_number && doc.number) {
       r.document_number = doc.number;
       r.number_source = "ocr";
     }
-    r.buyer_check = await buyerCheckFor(doc.request.text, photos.length ? "receipt" : "pdf").catch(() => null);
+    r.buyer_check = await buyerCheckFor(doc.md, photos.length ? "receipt" : "pdf").catch(() => null);
     cat.list = (r.items || []).map((x) => ({
       id: ++cat.seq, name: x.name || "", raw_name: x.name || "", original_name: x.original_name || "", amount: x.amount || "",
       category: x.category || null, ai_category: x.category || null,

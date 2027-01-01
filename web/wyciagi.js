@@ -198,30 +198,31 @@ async function zatwierdz() {
   if (!$("w-status").textContent) wStatus(`Zapisano w ZiHeR: ${zapisane}. Książka wczytana ponownie.`, "ok");
 }
 
-// ---------------------------------------------------------------- AI: opisy, kategorie, niejednoznaczne dopasowania
-async function zaproponujAi() {
-  const modele = await pobierzModele();
-  const model = modele.modele.find((m) => m.id === modele.zadania.wyciagi);
-  if (!model) { wStatus("Wybierz model do wyciągów: ustawienia → Modele AI i klucze. Wspólny klucz nie obsługuje wyciągów.", "error"); return; }
-  const [{ zapytanie, odczytaj }, { ukryj, odkryj }, druzyna] = await Promise.all([
-    import("/static/aiwyciag.mjs"), import("/static/ukryj.mjs"), getJSON("/api/druzyna")]);
-  const zmiany = W.wynik.zmiany.filter((z) => !z.stan);
-  const { instrukcja, tekst } = zapytanie(zmiany, W.ksiazka);
+// ---------------------------------------------------------------- podgląd tego, co idzie do AI (też dla faktur, items.js)
+// `model` = null to wspólny klucz; `opcje` idą do ukryj(), null = bez ukrywania. Zwraca { tekst, opcje } albo null po anulowaniu.
+async function podgladWysylki(model, tekst, opcje, uwaga = "") {
+  const [{ ukryj }, druzyna] = await Promise.all([import("/static/ukryj.mjs"), getJSON("/api/druzyna")]);
   const slowa = new Set(druzyna.slowa), stare = slowa.size;
-  let mapa, wysylany;
+  if (opcje) opcje = { ...opcje, slowa };
+  let wysylany = tekst;
+  const slowo = (t, onclick) => el("button", { type: "button", onclick }, t);
   const przygotuj = () => {
-    mapa = new Map();
-    wysylany = tekst;
-    let ukryte = [];
-    if (model.ukrywaj) ({ tekst: wysylany, ukryte } = ukryj(tekst, { slowa, mapa }));
+    let ukryte = [], widoczne = [];
+    if (opcje) { opcje.mapa.clear(); ({ tekst: wysylany, ukryte, widoczne } = ukryj(tekst, opcje)); }
     $("w-podglad-tekst").textContent = wysylany;
-    $("w-ukryte").replaceChildren(...ukryte.filter((u) => u.znacznik.startsWith("[OSOBA_")).map((u) => el("button", { type: "button",
-      onclick: () => { for (const s of u.oryginal.toLowerCase().match(/[\p{L}\p{N}]+/gu)) slowa.add(s); przygotuj(); } }, u.oryginal)));
+    $("w-ukryte").replaceChildren(...ukryte.filter((u) => u.znacznik.startsWith("[OSOBA_")).map((u) => slowo(u.oryginal,
+      () => { for (const s of u.oryginal.toLowerCase().match(/[\p{L}\p{N}]+/gu)) slowa.add(s); przygotuj(); })));
+    $("w-widoczne").replaceChildren(...widoczne.map((w) => slowo(w, () => { opcje.fragmenty.push(w); przygotuj(); })));
+    $("w-widoczne-ile").textContent = widoczne.length;
   };
   przygotuj();
-  $("w-ukryte-box").hidden = !model.ukrywaj;
-  $("w-podglad-opis").textContent = `Model: ${model.nazwa}. ` + (model.lokalny ? "Działa u Ciebie, dane nie wychodzą do chmury."
-    : model.ukrywaj ? "Dane osobowe są zastąpione znacznikami. Przejrzyj tekst przed wysłaniem." : "UWAGA: ukrywanie danych jest wyłączone, nazwiska i numery kont trafią do dostawcy.");
+  $("w-ukryte-box").hidden = !opcje;
+  $("w-widoczne-box").hidden = !opcje?.fragmenty;
+  $("w-widoczne-box").open = !opcje?.faktura;
+  $("w-podglad-opis").textContent = `Model: ${model ? model.nazwa : "wspólny klucz (Google Gemini)"}. ` + (model?.lokalny ? "Działa u Ciebie, dane nie wychodzą do chmury."
+    : opcje?.fragmenty ? "Dane osobowe wskazał Twój model lokalny. Mógł coś przeoczyć, więc przejrzyj tekst przed wysłaniem."
+    : opcje ? "Dane osobowe są zastąpione znacznikami. Przejrzyj tekst przed wysłaniem."
+    : "UWAGA: ukrywanie danych jest wyłączone, nazwiska i numery kont trafią do dostawcy.") + (uwaga && ` ${uwaga}`);
   const dialog = $("w-podglad");
   const zgoda = await new Promise((resolve) => {
     $("btn-w-wyslij").onclick = () => { dialog.close("tak"); };
@@ -230,11 +231,34 @@ async function zaproponujAi() {
     dialog.showModal();
   });
   if (slowa.size !== stare) await sendJSON("/api/druzyna", "PUT", { slowa: [...slowa].slice(-500) });
+  return zgoda ? { tekst: wysylany, opcje } : null;
+}
+
+// ---------------------------------------------------------------- AI: opisy, kategorie, niejednoznaczne dopasowania
+async function zaproponujAi() {
+  const modele = await pobierzModele();
+  const model = modele.modele.find((m) => m.id === modele.zadania.wyciagi);
+  if (!model) { wStatus("Wybierz model do wyciągów: ustawienia → Modele AI i klucze. Wspólny klucz nie obsługuje wyciągów.", "error"); return; }
+  const utajniacz = modele.modele.find((m) => m.id === modele.zadania.utajnianie && m.lokalny);
+  const [{ zapytanie, odczytaj }, { odkryj }, { wskazDane }] = await Promise.all([
+    import("/static/aiwyciag.mjs"), import("/static/ukryj.mjs"), import("/static/utajnij.mjs")]);
+  const zmiany = W.wynik.zmiany.filter((z) => !z.stan);
+  const { instrukcja, tekst } = zapytanie(zmiany, W.ksiazka);
+  const mapa = new Map();
+  let fragmenty = null, uwaga = "";
+  if (model.ukrywaj && utajniacz) {
+    zajmij(true);
+    try {
+      fragmenty = await wskazDane(tekst, (i, t) => zapytajModel(utajniacz, i, t), (i, n) => wStatus(`Model lokalny szuka danych osobowych (${i} z ${n})…`));
+    } catch (e) { uwaga = `Model lokalny nie pomógł (${e.message}), więc działa ostrzejsza wbudowana lista słów.`; } finally { zajmij(false); }
+    wStatus("");
+  }
+  const zgoda = await podgladWysylki(model, tekst, model.ukrywaj ? { fragmenty, mapa } : null, uwaga);
   if (!zgoda) return;
   zajmij(true);
   wStatus("AI układa propozycje…");
   try {
-    const propozycje = odczytaj(await zapytajModel(model, instrukcja, wysylany), zmiany, W.ksiazka);
+    const propozycje = odczytaj(await zapytajModel(model, instrukcja, zgoda.tekst), zmiany, W.ksiazka);
     for (const z of zmiany) {
       const p = propozycje.get(z.id);
       if (!p) continue;

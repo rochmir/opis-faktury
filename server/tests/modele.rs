@@ -72,7 +72,7 @@ async fn klucz_zapisany_tylko_zaszyfrowany_i_nigdy_nie_wraca() {
     assert!(!list.text().contains(SEKRET));
     let list = list.json();
     assert_eq!(list["modele"], json!([model]));
-    assert_eq!(list["zadania"], json!({"opis": "", "fv": "", "wyciagi": ""}));
+    assert_eq!(list["zadania"], json!({"opis": "", "fv": "", "wyciagi": "", "utajnianie": ""}));
     let ids: Vec<&str> = list["dostawcy"].as_array().unwrap().iter().map(|d| d["id"].as_str().unwrap()).collect();
     assert_eq!(ids, ["gemini", "openai", "anthropic", "mistral", "openrouter", "lokalny"]);
     let disk = std::fs::read_to_string(file(&s)).unwrap();
@@ -123,12 +123,12 @@ async fn usuniecie_modelu_czysci_zadania_a_usuniecie_konta_plik() {
     let s = server(&VARS);
     let mut c = s.as_user(USER);
     let id = add(&mut c, cloud("openai", "gpt")).await;
-    let r = c.put("/api/modele/zadania", json!({"opis": id, "fv": id, "wyciagi": id})).await;
-    assert_eq!(r.json(), json!({"opis": id, "fv": id, "wyciagi": id}));
+    let r = c.put("/api/modele/zadania", json!({"opis": id, "fv": id, "wyciagi": id, "utajnianie": ""})).await;
+    assert_eq!(r.json(), json!({"opis": id, "fv": id, "wyciagi": id, "utajnianie": ""}));
     assign(&mut c, "opis", "").await;
-    assert_eq!(c.get("/api/modele").await.json()["zadania"], json!({"opis": "", "fv": id, "wyciagi": id}));
+    assert_eq!(c.get("/api/modele").await.json()["zadania"], json!({"opis": "", "fv": id, "wyciagi": id, "utajnianie": ""}));
     assert_eq!(c.delete(&format!("/api/modele/{id}")).await.status, 200);
-    assert_eq!(c.get("/api/modele").await.json()["zadania"], json!({"opis": "", "fv": "", "wyciagi": ""}));
+    assert_eq!(c.get("/api/modele").await.json()["zadania"], json!({"opis": "", "fv": "", "wyciagi": "", "utajnianie": ""}));
 
     add(&mut c, cloud("openai", "gpt")).await;
     assert!(file(&s).exists());
@@ -380,7 +380,7 @@ async fn wlasny_model_fv_obsluguje_numer_i_kategorie_bez_wspolnego_klucza() {
     assert_eq!(s.net.posts.lock().unwrap().len(), 3); // pozycje, numer, kategorie
     assert!(s.net.calls.lock().unwrap().is_empty());
 
-    // Skan wymaga Gemini.
+    // Cały PDF przyjmuje tylko Gemini; inni dostają strony jako obrazy.
     let r = c.multipart("/api/ai/invoice-number", &[("invoice", "s.pdf", b"%PDF-1.4 skan")]).await;
     assert_eq!(r.status, 400, "{}", r.text());
     assert!(r.text().contains("Gemini"), "{}", r.text());
@@ -391,7 +391,7 @@ async fn wlasny_model_fv_obsluguje_numer_i_kategorie_bez_wspolnego_klucza() {
 }
 
 #[tokio::test]
-async fn skan_przez_wlasne_gemini_a_lokalny_przez_wspolny_klucz() {
+async fn skan_przez_wlasne_gemini_a_lokalnego_serwer_nie_zastepuje() {
     let s = server(&VARS);
     let mut c = s.as_user(USER);
     let id = add(&mut c, cloud("gemini", "gemini-pro")).await;
@@ -407,9 +407,111 @@ async fn skan_przez_wlasne_gemini_a_lokalny_przez_wspolny_klucz() {
 
     let id = add(&mut c, local("http://localhost:11434/v1")).await;
     assign(&mut c, "fv", &id).await;
-    assert_eq!(number(&mut c).await.status, 200);
-    assert_eq!(*s.net.keys.lock().unwrap(), ["klucz-wspolny"]);
-    assert!(s.net.posts.lock().unwrap().is_empty());
+    assert_eq!(number(&mut c).await.status, 409);
+    assert!(s.net.calls.lock().unwrap().is_empty() && s.net.posts.lock().unwrap().is_empty());
+}
+
+const JPEG: &str = "/9j/4AAQSkZJRg==";
+
+#[tokio::test]
+async fn skan_jako_obrazy_u_kazdego_dostawcy() {
+    let s = server(&VARS);
+    let mut c = s.as_user(USER);
+    let text = r#"{"items": [{"name": "Namiot", "amount": "500,00"}], "total": "500,00"}"#;
+    let url = format!("data:image/jpeg;base64,{JPEG}");
+    for (provider, answer, image) in [
+        ("openai", openai_reply(text), json!({"type": "image_url", "image_url": {"url": url}})),
+        ("openrouter", openai_reply(text), json!({"type": "image_url", "image_url": {"url": url}})),
+        ("mistral", openai_reply(text), json!({"type": "image_url", "image_url": url})),
+        ("anthropic", anthropic_reply(text),
+         json!({"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": JPEG}})),
+    ] {
+        let id = add(&mut c, cloud(provider, "widzi")).await;
+        assign(&mut c, "fv", &id).await;
+        answers(&s, answer);
+        s.net.posts.lock().unwrap().clear();
+        let scan = json!({"source": "pdf_text", "text": "", "items": [], "obrazy": [JPEG, JPEG]});
+        let r = c.post("/api/ai/categorize", scan).await;
+        assert_eq!(r.status, 200, "{provider}: {}", r.text());
+        assert_eq!((&r.json()["items"][0]["name"], &r.json()["total"]), (&json!("Namiot"), &json!("500,00")));
+        let posts = s.net.posts.lock().unwrap();
+        let content = posts[0].body["messages"].as_array().unwrap().last().unwrap()["content"].clone();
+        assert_eq!(content[0]["type"], "text", "{provider}");
+        assert_eq!((&content[1], &content[2]), (&image, &image), "{provider}");
+        // Kategorie to sam tekst.
+        assert!(posts.last().unwrap().body["messages"].as_array().unwrap().last().unwrap()["content"].is_string());
+    }
+    for bad in [json!(vec![JPEG; 11]), json!(["JVBERi0xLjQ="]), json!(["@@"])] {
+        let r = c.post("/api/ai/categorize", json!({"source": "pdf_text", "text": "", "obrazy": bad})).await;
+        assert_eq!(r.status, 400, "{}", r.text());
+    }
+    // Nazwy pozycji nie idą do Google po embeddingi, gdy wybrano własny model.
+    assert!(s.net.calls.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn faktura_modelem_lokalnym_pyta_przegladarke_i_nie_wola_chmury() {
+    let s = server(&VARS);
+    s.app.memory.add("kolorowe flamastry", "MAT", ADMIN, true).unwrap();
+    s.net.calls.lock().unwrap().clear();
+    let mut c = s.as_user(USER);
+    let id = add(&mut c, local("http://localhost:11434/v1")).await;
+    assign(&mut c, "fv", &id).await;
+    let answers = [
+        ("extract_items", "```json\n{\"items\": [{\"name\": \"Namiot\", \"amount\": \"500,00\"}], \"total\": \"500,00\"}\n```"),
+        ("invoice_number", r#"{"invoice_number": "FV/7", "document_type": "faktura", "confidence": 0.9}"#),
+        ("categorize_items", r#"{"assignments": [{"index": 0, "category": "WYP", "confidence": 0.95}]}"#),
+    ];
+    for scan in [false, true] {
+        let mut body = json!({"source": "pdf_text", "text": "Faktura FV/7 za namiot rodzinny, razem 500,00", "odpowiedzi": {}});
+        if scan {
+            body["text"] = json!("");
+            body["skan"] = json!(true);
+        }
+        for (task, answer) in answers {
+            let r = c.post("/api/ai/categorize", body.clone()).await;
+            let q = &r.json()["zapytaj"];
+            assert_eq!(q["zadanie"], task, "{}", r.text());
+            assert_eq!(q["obrazy"], scan && task != "categorize_items");
+            assert!(q["instrukcja"].as_str().unwrap().contains("JSON"));
+            assert_eq!(q["tekst"].as_str().unwrap().contains("<<<DOKUMENT"), !(scan && task != "categorize_items"));
+            body["odpowiedzi"][task] = json!(answer);
+        }
+        let d = c.post("/api/ai/categorize", body.clone()).await.json();
+        assert_eq!((&d["document_number"], &d["items"][0]["category"]), (&json!("FV/7"), &json!("WYP")), "{d}");
+        assert_eq!(d["model"], "llama3.1:8b");
+        // Model zawiódł przy kategoriach: pozycje zostają, z ostrzeżeniem.
+        body["odpowiedzi"]["categorize_items"] = json!("");
+        let d = c.post("/api/ai/categorize", body).await.json();
+        assert!(d["warning"].is_string() && d["items"][0]["category"].is_null(), "{d}");
+    }
+    assert!(s.net.calls.lock().unwrap().is_empty() && s.net.posts.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn odpowiedzi_z_przegladarki_nie_zastepuja_modelu_w_chmurze() {
+    let s = server(&VARS);
+    let mut c = s.as_user(USER);
+    let body = json!({"source": "text", "text": "Faktura FV/7 za namiot", "skan": true,
+                      "odpowiedzi": {"invoice_number": r#"{"invoice_number": "PODROBIONY", "confidence": 1}"#}});
+    let d = c.post("/api/ai/categorize", body).await;
+    assert!(!d.text().contains("PODROBIONY"), "{}", d.text());
+    assert!(!s.net.calls.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn utajnia_tylko_model_lokalny() {
+    let s = server(&VARS);
+    let mut c = s.as_user(USER);
+    let remote = add(&mut c, cloud("openai", "gpt-x")).await;
+    assert_eq!(c.put("/api/modele/zadania", json!({"utajnianie": remote})).await.status, 400);
+    assert_eq!(c.put("/api/modele/zadania", json!({"utajnianie": "nie-ma"})).await.status, 404);
+    let id = add(&mut c, local("http://localhost:11434/v1")).await;
+    assign(&mut c, "utajnianie", &id).await;
+    assert_eq!(c.get("/api/modele").await.json()["zadania"]["utajnianie"], json!(id));
+    // Zmiana na chmurę odbiera tę rolę.
+    assert_eq!(c.put(&format!("/api/modele/{id}"), cloud("openai", "gpt-x")).await.status, 200);
+    assert_eq!(c.get("/api/modele").await.json()["zadania"]["utajnianie"], "");
 }
 
 #[tokio::test]

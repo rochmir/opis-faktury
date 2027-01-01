@@ -8,7 +8,7 @@ use opis_core::{Kind, fmt_amount, parse_amount};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::ai::{self, Input, MAX_ITEMS};
+use crate::ai::{self, Ai, Input, MAX_ITEMS, Output, Task};
 use crate::{App, Error, Result, catmemory, modele, service, util};
 
 const KAC_WORD: &str = "kaucj";
@@ -20,6 +20,8 @@ const NUMBER_MIN_CONFIDENCE: f64 = 0.7;
 const TOLERANCE: i64 = 1; // grosze
 const MAX_PASTED_CHARS: usize = 100_000;
 const MAX_SOURCE_CHARS: usize = 200_000;
+pub const MAX_SCAN_PAGES: usize = 10;
+const MAX_ANSWER_CHARS: usize = 200_000;
 
 #[derive(Deserialize, Default)]
 pub struct ItemRef {
@@ -38,6 +40,26 @@ pub struct Request {
     // `items_total` z żądania pomijamy: sumę z dokumentu liczymy z `text` tym samym parserem.
     #[serde(default)]
     pub pdf_base64: Option<String>,
+    /// Skan dla modeli innych niż Gemini: strony jako JPEG w base64.
+    #[serde(default)]
+    pub obrazy: Vec<String>,
+    /// Skan czytany przez model lokalny: obrazy zostają w przeglądarce.
+    #[serde(default)]
+    pub skan: bool,
+    /// Odpowiedzi modelu lokalnego: nazwa zadania → surowy tekst; pusty = model zawiódł.
+    #[serde(default)]
+    pub odpowiedzi: HashMap<String, String>,
+}
+
+enum Skan {
+    Pdf(Vec<u8>),
+    Obrazy(Vec<String>),
+}
+
+enum Krok {
+    Wynik(Output),
+    /// Pytanie do modelu lokalnego: zadaje je przeglądarka i ponawia żądanie z odpowiedzią.
+    Zapytaj(Value),
 }
 
 #[derive(Clone)]
@@ -65,9 +87,9 @@ struct Item {
 }
 
 /// Zweryfikowane przypisania z pamięci najbliższe nierozpoznanym pozycjom.
-fn fewshot(app: &App, rows: &[Row], todo: &[usize]) -> String {
+fn fewshot(app: &App, rows: &[Row], todo: &[usize], embed: bool) -> String {
     let names: Vec<&str> = todo.iter().take(FEWSHOT_ITEMS_MAX).map(|&i| rows[i].name.as_str()).collect();
-    let near = app.memory.neighbors_many(&names, FEWSHOT_PER_ITEM).unwrap_or_else(|e| {
+    let near = app.memory.neighbors(&names, FEWSHOT_PER_ITEM, embed).unwrap_or_else(|e| {
         crate::log!("neighbors nie powiodło się: {e}");
         Vec::new()
     });
@@ -86,17 +108,33 @@ fn squash(name: &str) -> String {
     name.split_whitespace().collect::<String>().to_lowercase()
 }
 
-fn decode_scan(request: &Request) -> Result<Option<Vec<u8>>> {
-    let Some(encoded) = request.pdf_base64.as_deref().filter(|s| !s.is_empty()) else { return Ok(None) };
+fn decode_scan(request: &Request, local: bool) -> Result<Option<Skan>> {
+    let encoded = request.pdf_base64.as_deref().filter(|s| !s.is_empty());
+    if encoded.is_none() && request.obrazy.is_empty() && !(local && request.skan) {
+        return Ok(None);
+    }
     // Plik potrzebny tylko dla skanu bez tekstu.
     if request.text.split_whitespace().map(|w| w.chars().count()).sum::<usize>() >= ai::MIN_PDF_TEXT_CHARS {
         return Ok(None);
     }
+    let Some(encoded) = encoded else {
+        if request.obrazy.len() > MAX_SCAN_PAGES {
+            return Err(Error::user(format!("Skan ma za dużo stron (maks. {MAX_SCAN_PAGES}).")));
+        }
+        let jpeg = |page: &String| {
+            let data = base64::engine::general_purpose::STANDARD.decode(page);
+            data.is_ok_and(|d| d.starts_with(&[0xFF, 0xD8, 0xFF]))
+        };
+        if !request.obrazy.iter().all(jpeg) {
+            return Err(Error::user("Niepoprawne pole 'obrazy'."));
+        }
+        return Ok(Some(Skan::Obrazy(request.obrazy.clone())));
+    };
     let pdf = base64::engine::general_purpose::STANDARD
         .decode(encoded)
         .map_err(|_| Error::user("Niepoprawne pole 'pdf_base64'."))?;
     service::check_invoice_pdf(&pdf)?;
-    Ok(Some(pdf))
+    Ok(Some(Skan::Pdf(pdf)))
 }
 
 /// Skategoryzuj pozycje (blokujące).
@@ -104,7 +142,10 @@ pub fn run(app: &App, user: &str, request: Request) -> Result<Value> {
     if !["receipt_ocr", "pdf_text", "text"].contains(&request.source.as_str()) {
         return Err(Error::new(422, "Niepoprawne pole 'source'."));
     }
-    let scan = decode_scan(&request)?;
+    let own = modele::for_invoices(app, user)?;
+    let own = own.as_ref();
+    let local = own.is_some_and(ai::Wlasny::lokalny);
+    let scan = decode_scan(&request, local)?;
     let blank = request.text.trim().is_empty();
     if blank && scan.is_none() && request.items.is_empty() && request.source != "receipt_ocr" {
         return Err(Error::user("Brak tekstu dokumentu."));
@@ -116,13 +157,25 @@ pub fn run(app: &App, user: &str, request: Request) -> Result<Value> {
     let source = if scan.is_some() { "pdf_inline" } else { request.source.as_str() };
     let kind = if source == "receipt_ocr" { Kind::Receipt } else { Kind::Auto };
     let input = || match (&scan, source) {
-        (Some(pdf), _) => Input::PdfScan(pdf),
+        (Some(Skan::Pdf(pdf)), _) => Input::PdfScan(pdf),
+        (Some(Skan::Obrazy(pages)), _) => Input::Obrazy(pages),
         (None, "pdf_text") => Input::PdfText(&doc_text),
         _ => Input::Text(&doc_text),
     };
     let ai = &app.ai;
-    let own = modele::for_invoices(app, user)?;
-    let own = own.as_ref();
+    let call = |task: &Task, input: Input, context: Option<&str>, remember: bool| -> Result<Krok> {
+        if !local {
+            return ai.run(user, own, task, input, context, remember).map(Krok::Wynik);
+        }
+        let Some(answer) = request.odpowiedzi.get(task.name) else {
+            let image = matches!(input, Input::Obrazy(_));
+            let (instruction, text) = Ai::question(task, &input, context)?;
+            return Ok(Krok::Zapytaj(json!({"zapytaj":
+                {"zadanie": task.name, "instrukcja": instruction, "tekst": text, "obrazy": image}})));
+        };
+        let answer = util::truncate(answer, MAX_ANSWER_CHARS);
+        ai.accept(user, own, task, &answer, remember.then_some((source, doc_text.as_str()))).map(Krok::Wynik)
+    };
     let enabled = ai.enabled_for(own);
     let readable = scan.is_some() || !doc_text.trim().is_empty();
 
@@ -152,10 +205,11 @@ pub fn run(app: &App, user: &str, request: Request) -> Result<Value> {
 
     if (rows.is_empty() || !consistent(rows.iter(), total)) && enabled && readable {
         ai_used = true;
-        match ai.run(user, own, &ai::EXTRACT_ITEMS, input(), None, false) {
+        match call(&ai::EXTRACT_ITEMS, input(), None, false) {
+            Ok(Krok::Zapytaj(question)) => return Ok(question),
             Err(e) if !e.ai || rows.is_empty() => return Err(e),
             Err(e) => warnings.push(format!("Nie udało się dokładniej odczytać pozycji przez AI ({}).", e.status)),
-            Ok(out) => {
+            Ok(Krok::Wynik(out)) => {
                 let ai_total = out.data["total"].as_str().and_then(parse_amount);
                 let ai_rows: Vec<Row> = out.data["items"]
                     .as_array()
@@ -179,10 +233,11 @@ pub fn run(app: &App, user: &str, request: Request) -> Result<Value> {
     let mut number_suggestion_id = String::new();
     if enabled && readable && (source != "receipt_ocr" || number.is_empty() || number_conf < NUMBER_MIN_CONFIDENCE) {
         ai_used = true;
-        match ai.run(user, own, &ai::INVOICE_NUMBER, input(), None, true) {
+        match call(&ai::INVOICE_NUMBER, input(), None, true) {
+            Ok(Krok::Zapytaj(question)) => return Ok(question),
             Err(e) if !e.ai => return Err(e),
             Err(e) => warnings.push(format!("Nie udało się odczytać numeru dokumentu przez AI ({}).", e.status)),
-            Ok(out) => {
+            Ok(Krok::Wynik(out)) => {
                 let ai_number = out.data["invoice_number"].as_str().unwrap_or("");
                 let ai_conf = out.data["confidence"].as_f64().unwrap_or(0.0);
                 if !ai_number.is_empty() && (number.is_empty() || ai_conf > number_conf) {
@@ -236,14 +291,16 @@ pub fn run(app: &App, user: &str, request: Request) -> Result<Value> {
             .iter()
             .map(|&i| format!("{i}\t{}\t{}", util::squash_spaces(&rows[i].name), fmt_amount(rows[i].amount)))
             .collect();
-        let context = fewshot(app, &rows, &todo);
-        match ai.run(user, own, &ai::CATEGORIZE_ITEMS, Input::Text(&block.join("\n")), Some(&context), false) {
+        // Embeddingi liczy Google na wspólnym kluczu: przy własnym modelu nazwy tam nie idą.
+        let context = fewshot(app, &rows, &todo, own.is_none());
+        match call(&ai::CATEGORIZE_ITEMS, Input::Text(&block.join("\n")), Some(&context), false) {
+            Ok(Krok::Zapytaj(question)) => return Ok(question),
             Err(e) if !e.ai => return Err(e),
             Err(e) => warnings.push(format!(
                 "Nie udało się skorzystać z AI ({}). Pozycje wymagają ręcznego przypisania.",
                 e.status
             )),
-            Ok(answer) => {
+            Ok(Krok::Wynik(answer)) => {
                 let allowed: HashMap<u64, usize> = todo.iter().map(|&i| (i as u64, i)).collect();
                 for a in answer.data["assignments"].as_array().into_iter().flatten() {
                     let Some(&i) = a["index"].as_u64().and_then(|n| allowed.get(&n)) else { continue };

@@ -14,7 +14,7 @@ use crate::ai::Wlasny;
 use crate::{App, Error, Result, users, util};
 
 const FILE: &str = "modele.json";
-const LOKALNY: &str = "lokalny";
+pub const LOKALNY: &str = "lokalny";
 const MAX_MODELS: usize = 20;
 const NONCE_BYTES: usize = 12;
 
@@ -52,6 +52,8 @@ struct Zadania {
     opis: String,
     fv: String,
     wyciagi: String,
+    /// Model lokalny, który wskazuje dane do ukrycia; puste = wbudowana lista słów.
+    utajnianie: String,
 }
 
 #[derive(Serialize, Deserialize, Default)]
@@ -82,12 +84,14 @@ pub struct ZadaniaIn {
     pub fv: Option<String>,
     #[serde(default)]
     pub wyciagi: Option<String>,
+    #[serde(default)]
+    pub utajnianie: Option<String>,
 }
 
 /// Który model obsługuje zadanie.
 pub enum Wybor {
     Wspolny,
-    Lokalny,
+    Lokalny(String),
     Wlasny(Wlasny),
 }
 
@@ -245,6 +249,10 @@ pub fn save(app: &App, user: &str, id: Option<&str>, input: &ModelIn) -> Result<
         }
     };
     apply(app, user, &mut file.modele[index], input)?;
+    // Utajniacz dostaje surowe dane, więc po zmianie na chmurę przestaje nim być.
+    if file.modele[index].dostawca != LOKALNY && file.zadania.utajnianie == file.modele[index].id {
+        file.zadania.utajnianie.clear();
+    }
     write_user(app, user, FILE, &file)?;
     Ok(public(&file.modele[index]))
 }
@@ -258,7 +266,7 @@ pub fn remove(app: &App, user: &str, id: &str) -> Result<()> {
         return Err(not_found());
     }
     let z = &mut file.zadania;
-    for task in [&mut z.opis, &mut z.fv, &mut z.wyciagi] {
+    for task in [&mut z.opis, &mut z.fv, &mut z.wyciagi, &mut z.utajnianie] {
         if task == id {
             task.clear();
         }
@@ -269,8 +277,13 @@ pub fn remove(app: &App, user: &str, id: &str) -> Result<()> {
 pub fn set_tasks(app: &App, user: &str, input: ZadaniaIn) -> Result<Value> {
     let _guard = app.files.lock().unwrap();
     let mut file: Plik = read_user(app, user, FILE)?;
+    if let Some(id) = input.utajnianie.as_deref().filter(|id| !id.is_empty()) {
+        if file.modele.iter().find(|m| m.id == id).ok_or_else(not_found)?.dostawca != LOKALNY {
+            return Err(Error::user("Utajnianiem może się zająć tylko model lokalny."));
+        }
+    }
     let z = &mut file.zadania;
-    for (task, value) in [(&mut z.opis, input.opis), (&mut z.fv, input.fv), (&mut z.wyciagi, input.wyciagi)] {
+    for (task, value) in [(&mut z.utajnianie, input.utajnianie), (&mut z.opis, input.opis), (&mut z.fv, input.fv), (&mut z.wyciagi, input.wyciagi)] {
         let Some(value) = value else { continue };
         if !value.is_empty() && !file.modele.iter().any(|m| m.id == value) {
             return Err(not_found());
@@ -291,16 +304,17 @@ fn choose(app: &App, user: &str, task: impl Fn(&Zadania) -> &String) -> Result<W
     let id = task(&file.zadania);
     Ok(match file.modele.iter().find(|m| m.id == *id) {
         None => Wybor::Wspolny,
-        Some(m) if m.dostawca == LOKALNY => Wybor::Lokalny,
+        Some(m) if m.dostawca == LOKALNY => Wybor::Lokalny(m.model.clone()),
         Some(m) => Wybor::Wlasny(own(app, user, m)),
     })
 }
 
-/// Model do zadań na fakturze; `None` = wspólny klucz (także gdy wybrano model lokalny).
+/// Model do zadań na fakturze; `None` = wspólny klucz. Lokalnego serwer nie woła (`Wlasny::lokalny`).
 pub fn for_invoices(app: &App, user: &str) -> Result<Option<Wlasny>> {
     Ok(match choose(app, user, |z| &z.fv)? {
         Wybor::Wlasny(w) => Some(w),
-        _ => None,
+        Wybor::Lokalny(model) => Some(Wlasny { dostawca: LOKALNY.into(), model, klucz: Ok(String::new()) }),
+        Wybor::Wspolny => None,
     })
 }
 

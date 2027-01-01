@@ -740,6 +740,9 @@ async fn ai_invoice_number(State(app): Shared, User(user): User, request: Reques
             _ => return Err(Error::user("Podaj plik PDF albo tekst faktury (dokładnie jedno z nich).")),
         };
         let own = modele::for_invoices(&app, &user)?;
+        if own.as_ref().is_some_and(ai::Wlasny::lokalny) {
+            return Err(Error::new(409, "Do faktur wybrano model lokalny — wywołuje go przeglądarka."));
+        }
         let out = app.ai.run(&user, own.as_ref(), &ai::INVOICE_NUMBER, input, None, true)?;
         let mut result = out.data;
         result["suggestion_id"] = json!(out.suggestion_id);
@@ -813,7 +816,7 @@ async fn ai_describe(State(app): Shared, User(user): User, Json(body): Json<Desc
         let own = match modele::for_descriptions(&app, &user)? {
             Wybor::Wspolny => None,
             Wybor::Wlasny(own) => Some(own),
-            Wybor::Lokalny => {
+            Wybor::Lokalny(_) => {
                 return Err(Error::new(409, "Do opisów wybrano model lokalny — wywołuje go przeglądarka."));
             }
         };

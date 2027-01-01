@@ -101,7 +101,10 @@ export const POMOC = {
     ],
     adres: "",
     uwagi: [
-      "Dane nie wychodzą do chmury, a serwer tej aplikacji ich nie widzi.",
+      "Dane nie wychodzą do chmury. Wyciągów nie widzi też serwer tej aplikacji; tekst faktury do niego trafia, bo tam jest pamięć kategorii.",
+      "Może czytać faktury. Skan bez tekstu odczyta tylko model, który przyjmuje obrazy.",
+      "Może utajniać dane przed wysłaniem do innego modelu: zaznacz „Utajnianie danych” w „Czym się zajmuje”. Małe modele przeoczą więcej nazwisk.",
+      "Daj mu większy kontekst, bo Ollama ma domyślnie tylko 4096 tokenów: ustaw OLLAMA_CONTEXT_LENGTH na co najmniej 16384. Przy za krótkim kontekście model może nie zobaczyć części dokumentu.",
       "Korzystanie z lokalnego modelu jest bezpłatne, ale wymaga odpowiednio mocnego komputera.",
       "W Ollama ustaw OLLAMA_ORIGINS wyłącznie na adres tej aplikacji — nie używaj gwiazdki (*).",
       "Jeśli model działa na innym komputerze w sieci, musi być udostępniony przez https.",

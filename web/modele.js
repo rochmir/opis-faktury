@@ -10,24 +10,37 @@ function el(tag, props = {}, ...dzieci) {
 const pobierzModele = () => getJSON("/api/modele");
 
 // Model w chmurze woła serwer (tam jest klucz), lokalny tylko przeglądarka.
-async function zapytajModel(model, instrukcja, tekst) {
+// `obrazy`: strony JPEG w base64, tylko dla modelu lokalnego.
+async function zapytajModel(model, instrukcja, tekst, obrazy = []) {
   if (!model.lokalny) return (await sendJSON("/api/ai/przekaz", "POST", { model_id: model.id, instrukcja, tekst })).tekst;
+  const content = obrazy.length
+    ? [{ type: "text", text: tekst }, ...obrazy.map((o) => ({ type: "image_url", image_url: { url: `data:image/jpeg;base64,${o}` } }))]
+    : tekst;
   let resp;
   try {
     resp = await fetch(`${model.adres.replace(/\/+$/, "")}/chat/completions`, {
       method: "POST", headers: { "Content-Type": "application/json" }, credentials: "omit", referrerPolicy: "no-referrer",
-      body: JSON.stringify({ model: model.model, messages: [{ role: "system", content: instrukcja }, { role: "user", content: tekst }] }),
+      body: JSON.stringify({ model: model.model, messages: [{ role: "system", content: instrukcja }, { role: "user", content }] }),
     });
   } catch (e) {
     throw new Error("Nie mogę połączyć się z modelem lokalnym. Sprawdź, czy działa, czy ma włączone CORS dla tej strony i czy po dodaniu modelu strona została odświeżona.");
   }
-  if (!resp.ok) throw new Error(`Model lokalny zwrócił błąd ${resp.status}.`);
-  const tresc = (await resp.json()).choices?.[0]?.message?.content;
+  if (!resp.ok) throw new Error(`Model lokalny zwrócił błąd ${resp.status}.${obrazy.length ? " To skan: potrzebny jest model, który czyta obrazy." : ""}`);
+  const wybor = (await resp.json().catch(() => null))?.choices?.[0];
+  if (wybor?.finish_reason === "length") throw new Error("Odpowiedź modelu lokalnego została ucięta. Zwiększ mu kontekst.");
+  const tresc = wybor?.message?.content;
   if (typeof tresc !== "string") throw new Error("Model lokalny zwrócił nieczytelną odpowiedź.");
-  return tresc;
+  return tresc.replace(/<think>[\s\S]*?<\/think>/g, "");
 }
 
 // ---------------------------------------------------------------- lista modeli
+// Funkcja → nazwa na liście i kto ją pełni, gdy żaden model nie jest wybrany. Jedną funkcję pełni jeden model.
+const FUNKCJE = {
+  fv: ["faktury i paragony", "wspólny klucz"],
+  opis: ["opisy z hasła", "wspólny klucz"],
+  wyciagi: ["wyciągi bankowe", "wyłączone"],
+  utajnianie: ["utajnianie danych", "wbudowana lista słów, tylko wyciągi"],
+};
 let modeleDane = null;
 let edytowany = null;   // model w formularzu albo null (nowy)
 let adresyPrzyStarcie = null;   // lokalne adresy, na które pozwala wczytana strona (CSP)
@@ -39,6 +52,9 @@ function pokazPoleDostawcy() {
     $(id).hidden = document.querySelector(`label[for="${id}"]`).hidden = ukryj;
   }
   $("m-adres").required = lokalny;
+  $("m-f-utajnianie").disabled = !lokalny;
+  if (!lokalny) $("m-f-utajnianie").checked = false;
+  $("m-f-info").hidden = lokalny;
   $("m-ostrzezenie").hidden = lokalny || $("m-ukrywaj").checked;
   const saved = edytowany?.klucz && edytowany.dostawca === $("m-dostawca").value;
   $("m-klucz").placeholder = saved ? `zapisany: ${edytowany.klucz} (puste = bez zmian)` : "";
@@ -65,6 +81,11 @@ function edytujModel(m) {
   $("m-adres").value = m?.adres || "";
   $("m-klucz").value = "";
   $("m-ukrywaj").checked = m ? m.ukrywaj : $("m-dostawca").value !== "lokalny";
+  for (const f of Object.keys(FUNKCJE)) {
+    const ma = modeleDane.zadania[f], inny = ma !== m?.id && modeleDane.modele.find((x) => x.id === ma);
+    $(`m-f-${f}`).checked = !!m && ma === m.id;
+    $(`m-f-${f}`).parentElement.querySelector(".muted").textContent = inny ? `(teraz: ${inny.nazwa})` : "";
+  }
   pokazPoleDostawcy();
   pokazPomoc().catch(() => {});
 }
@@ -76,16 +97,14 @@ async function wczytajModele() {
   $("m-lista").replaceChildren(...modeleDane.modele.map((m) => el("tr", {},
     el("td", {}, m.nazwa), el("td", {}, nazwaDostawcy(m.dostawca)), el("td", {}, m.model),
     el("td", {}, m.lokalny ? "niepotrzebny" : m.klucz || "brak"),
-    el("td", { className: m.ukrywaj || m.lokalny ? "" : "error" }, m.ukrywaj ? "włączone" : "wyłączone"),
+    el("td", {}, Object.keys(FUNKCJE).filter((f) => modeleDane.zadania[f] === m.id).map((f) => FUNKCJE[f][0]).join(", ") || "niczym"),
+    el("td", { className: m.ukrywaj || m.lokalny ? "" : "error" }, m.ukrywaj ? "utajnione" : "pełne"),
     el("td", { className: "actions-cell" },
       el("button", { type: "button", onclick: () => edytujModel(m) }, "Zmień"),
       el("button", { type: "button", className: "danger", onclick: () => usunModel(m) }, "Usuń")))));
-  if (!modeleDane.modele.length) $("m-lista").append(el("tr", {}, el("td", { colSpan: 6, className: "muted" }, "Nie masz jeszcze własnych modeli.")));
-  const opcje = { opis: ["wspólny klucz", () => true], fv: ["wspólny klucz", (m) => !m.lokalny], wyciagi: ["wyłączone", () => true] };
-  for (const [zadanie, [puste, pasuje]] of Object.entries(opcje)) {
-    $(`m-z-${zadanie}`).replaceChildren(new Option(puste, ""), ...modeleDane.modele.filter(pasuje).map((m) => new Option(m.nazwa, m.id)));
-    $(`m-z-${zadanie}`).value = modeleDane.zadania[zadanie];
-  }
+  if (!modeleDane.modele.length) $("m-lista").append(el("tr", {}, el("td", { colSpan: 7, className: "muted" }, "Nie masz jeszcze własnych modeli.")));
+  const wolne = Object.keys(FUNKCJE).filter((f) => !modeleDane.zadania[f]).map((f) => `${FUNKCJE[f][0]}: ${FUNKCJE[f][1]}`);
+  $("m-wolne").textContent = wolne.length ? `Bez własnego modelu: ${wolne.join("; ")}.` : "";
   edytujModel(null);
 }
 
@@ -97,7 +116,13 @@ async function zapiszModel(ev) {
   else if (klucz) body.klucz = klucz;
   $("btn-m-zapisz").disabled = true;
   try {
-    await sendJSON(edytowany ? `/api/modele/${edytowany.id}` : "/api/modele", edytowany ? "PUT" : "POST", body);
+    const { id } = await sendJSON(edytowany ? `/api/modele/${edytowany.id}` : "/api/modele", edytowany ? "PUT" : "POST", body);
+    const zadania = {};
+    for (const f of Object.keys(FUNKCJE)) {
+      if ($(`m-f-${f}`).checked) zadania[f] = id;
+      else if (modeleDane.zadania[f] === id) zadania[f] = "";
+    }
+    await sendJSON("/api/modele/zadania", "PUT", zadania);
     await wczytajModele();
     const nowyAdres = dostawca === "lokalny" && !adresyPrzyStarcie.has(new URL(body.adres).origin);
     statusIn("m-status", nowyAdres ? "Zapisano. Odśwież stronę, żeby przeglądarka mogła łączyć się z tym adresem." : "Zapisano.", "ok");
@@ -189,14 +214,6 @@ function initModele() {
     $("m-info").hidden = !$("m-info").hidden;
     $("btn-m-info").setAttribute("aria-expanded", String(!$("m-info").hidden));
   });
-  for (const zadanie of ["opis", "fv", "wyciagi"]) {
-    $(`m-z-${zadanie}`).addEventListener("change", async (ev) => {
-      try {
-        await sendJSON("/api/modele/zadania", "PUT", { [zadanie]: ev.target.value });
-        statusIn("m-status", "Zapisano wybór modelu.", "ok");
-      } catch (e) { statusIn("m-status", e.message, "error"); }
-    });
-  }
   $("btn-druzyna").addEventListener("click", () => otworzDruzyne().catch(blad));
   $("btn-d-dodaj").addEventListener("click", () => $("d-lata").append(wierszRoku()));
   $("btn-d-zapisz").addEventListener("click", zapiszDruzyne);

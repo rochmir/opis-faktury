@@ -152,7 +152,7 @@ dialog .foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 1
 .small { font-size: 12px; }
 .notice { font-size: 12px; background: var(--bg); border-left: 3px solid var(--red); padding: 6px 10px; margin: 10px 0; border-radius: 4px; }
 label.check { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; }
-label.check input { width: auto; margin-top: 2px; accent-color: var(--red); }
+label.check input { flex: none; width: auto; margin-top: 2px; accent-color: var(--red); }
 button.danger { color: var(--error); border-color: var(--error); }
 .badge { display: inline-block; min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--red); color: #fff; font-size: 11px; font-weight: 600; text-align: center; }
 dialog h3 { font-size: 13px; margin: 0 0 8px; color: var(--red); }
@@ -362,6 +362,10 @@ input.lp { width: 76px; color: var(--error); font-weight: 600; }
 dialog .m-info { grid-column: 1 / -1; margin: 0; }
 .m-info ol, .m-info ul { margin: 6px 0; padding-left: 20px; }
 #m-form .row, #m-form label.check { margin-top: 8px; }
+.m-funkcje { margin: 12px 0 4px; padding: 4px 12px 10px; border: 1px solid var(--border); border-radius: 6px; }
+.m-funkcje p { margin: 6px 0 0; }
+#w-widoczne-box { margin-top: 12px; }
+#w-widoczne-box summary { cursor: pointer; }
 #m-form .grid2 .row { margin-top: 0; }
 select.auto { width: auto; max-width: 260px; }
 table.users td input, table.users td select { padding: 4px 6px; }
