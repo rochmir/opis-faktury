@@ -87,12 +87,13 @@ async function porownaj() {
   zajmij(true);
   wStatus("Pobieram książkę z ZiHeR…");
   try {
-    const [{ polaczWyciagi }, { uzgodnij }] = await Promise.all([wyciagModul(), import("/static/uzgodnienie.mjs")]);
+    const [{ polaczWyciagi }, { uzgodnij, ustawKategorie }] = await Promise.all([wyciagModul(), import("/static/uzgodnienie.mjs")]);
     const polaczone = polaczWyciagi(W.wyciagi);
     const [od, doRoku] = [polaczone.okres.od, polaczone.okres.do].map((d) => d.slice(0, 4));
     if (rok < od || rok > doRoku) throw new Error(`Wyciągi są za ${od === doRoku ? od : `${od}–${doRoku}`}, a wybrana książka za ${rok}. Wybierz właściwy rok.`);
     const [ksiazka, druzyna] = await Promise.all([rozszerzenie("ksiazka", { jednostka, rok }), getJSON("/api/druzyna")]);
     W.ksiazka = ksiazka;
+    W.ustawKategorie = ustawKategorie;
     W.stawki = druzyna.skladki[ksiazka.rok] || null;
     W.polaczone = polaczone;
     W.wynik = uzgodnij({ ksiazka, operacje: polaczone.operacje, okres: polaczone.okres, stawki: W.stawki });
@@ -123,13 +124,20 @@ function roznice(z) {
 
 function polaNowego(z) {
   const pole = (klucz, opis, max) => el("input", { value: z.jest[klucz], maxLength: max, ariaLabel: opis, title: opis, oninput: (ev) => { z.jest[klucz] = ev.target.value; } });
-  const box = el("div", { className: "w-nowy" }, pole("opis", "Opis wpisu", 250), pole("numer", "Numer dokumentu", 60));
+  const numer = pole("numer", "Numer dokumentu", 60);
+  const box = el("div", { className: "w-nowy" }, pole("opis", "Opis wpisu", 250), numer);
   const nazwy = Object.keys(z.jest.kwoty);
   if (nazwy.length > 1) return (box.append(el("span", { className: "small" }, kwotyTekst(z.jest.kwoty))), box);
-  const lista = z.wydatek ? W.ksiazka.kategorie.wydatki : W.ksiazka.kategorie.wplywy;
-  const wybor = el("select", { ariaLabel: "Kategoria", onchange: (ev) => { z.jest.kwoty = { [ev.target.value]: Object.values(z.jest.kwoty)[0] }; } },
-    ...lista.map((k) => new Option(k.nazwa, k.nazwa)));
-  wybor.value = nazwy[0];
+  const { wydatki, wplywy } = W.ksiazka.kategorie;
+  const opcje = (lista, rodzaj) => lista.map((k) => new Option(k.nazwa, `${rodzaj}:${k.nazwa}`));
+  const wybor = el("select", { ariaLabel: "Kategoria", onchange: (ev) => {
+    const [rodzaj] = ev.target.value.split(":", 1);
+    W.ustawKategorie(z, ev.target.value.slice(rodzaj.length + 1), rodzaj === "wydatek");
+    numer.value = z.jest.numer;
+  } }, ...(z.operacja.kwota < 0
+    ? [el("optgroup", { label: "Wydatki" }, ...opcje(wydatki, "wydatek")), el("optgroup", { label: "Wpływy (kwota ujemna)" }, ...opcje(wplywy, "wplyw"))]
+    : opcje(wplywy, "wplyw")));
+  wybor.value = `${z.wydatek ? "wydatek" : "wplyw"}:${nazwy[0]}`;
   box.append(wybor);
   return box;
 }
@@ -317,7 +325,7 @@ async function zaproponujAi() {
       if (z.rodzaj === "uwaga") { z.ai = prop.poz ? `AI: najbardziej pasuje poz. ${prop.poz}.` : ""; continue; }
       if (prop.opis) z.jest.opis = odkryj(prop.opis, mapa).slice(0, 250);
       const nazwy = Object.keys(z.jest.kwoty);
-      if (prop.kategoria && nazwy.length === 1) z.jest.kwoty = { [prop.kategoria]: z.jest.kwoty[nazwy[0]] };
+      if (prop.kategoria && nazwy.length === 1) W.ustawKategorie(z, prop.kategoria, prop.wydatek);
       z.ai = "Opis i kategoria od AI, sprawdź przed zatwierdzeniem.";
     }
     pokazWynik();

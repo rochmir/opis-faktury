@@ -22,8 +22,16 @@ test("zapytanie po ukryciu nie zawiera nazwisk, a odpowiedź wraca z nimi", () =
   assert.equal(w.get("c").poz, 7);
 });
 
+test("ujemna operacja przyjmuje też kategorię wpływu, dodatnia nie przyjmuje wydatku", () => {
+  const ujemna = [{ id: "d", rodzaj: "dodaj", wydatek: true, operacja: op(-500, "zwrot") }];
+  const kat = (lista, k) => { const { kategoria, wydatek } = odczytaj(`[{"nr":1,"kategoria":"${k}"}]`, lista, ksiazka).values().next().value; return [kategoria, wydatek]; };
+  assert.deepEqual(kat(ujemna, "Pozostałe"), ["Pozostałe", false]);
+  assert.deepEqual(kat(ujemna, "Inne"), ["Inne", true]);
+  assert.deepEqual(kat(zmiany, "Inne"), ["", false]);
+});
+
 test("odrzuca obce kategorie, pozycje i numery oraz śmieci", () => {
   const w = odczytaj('[{"nr":1,"opis":5,"kategoria":"Inne","kwota":1},{"nr":2,"poz":99},{"nr":9,"opis":"x"}]', zmiany, ksiazka);
-  assert.deepEqual([...w], [["a", { opis: "", kategoria: "", poz: null }], ["c", { opis: "", kategoria: "", poz: null }]]);
+  assert.deepEqual([...w], [["a", { opis: "", kategoria: "", wydatek: false, poz: null }], ["c", { opis: "", kategoria: "", wydatek: undefined, poz: null }]]);
   assert.throws(() => odczytaj("nie wiem", zmiany, ksiazka), /nieczytelną/);
 });

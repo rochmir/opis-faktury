@@ -15,6 +15,7 @@ Zwróć samą tablicę JSON, po jednym obiekcie na operację: {"nr":1,"opis":"..
   Gdy czegoś brakuje, dopisz na końcu "(BRAK: ...)". Niczego nie zmyślaj.
 - kategoria wpływu, dokładnie jedna z: ${nazwy(ksiazka.kategorie.wplywy)}.
 - kategoria wydatku, dokładnie jedna z: ${nazwy(ksiazka.kategorie.wydatki)}.
+- Wydatek, który jest zwrotem wcześniejszego wpływu (np. oddana składka), dostaje kategorię wpływu.
 - poz: gdy podano kandydatów, numer najbardziej pasującego wpisu albo null.
 Znaczniki w nawiasach kwadratowych, np. [OSOBA_1], zastępują ukryte dane: przepisuj je bez zmian.`;
   const wpisy = new Map(ksiazka.wpisy.map((w) => [w.lp, w]));
@@ -35,10 +36,14 @@ export function odczytaj(odpowiedz, zmiany, ksiazka) {
   for (const o of lista) {
     const z = pytane[Number(o?.nr) - 1];
     if (!z) continue;
-    const kategorie = z.wydatek ? ksiazka.kategorie.wydatki : ksiazka.kategorie.wplywy;
+    const { wydatki, wplywy } = ksiazka.kategorie;
+    const jest = (lista) => lista.some((k) => k.nazwa === o.kategoria);
+    // Ujemna operacja może być też wpływem z minusem; przy tej samej nazwie zostaje obecny kierunek.
+    const wydatek = jest(z.wydatek ? wydatki : wplywy) || !(z.operacja.kwota < 0) || !jest(z.wydatek ? wplywy : wydatki) ? z.wydatek : !z.wydatek;
     wynik.set(z.id, {
       opis: typeof o.opis === "string" ? o.opis.replace(/\s+/g, " ").trim().slice(0, 200) : "",
-      kategoria: kategorie.some((k) => k.nazwa === o.kategoria) ? o.kategoria : "",
+      kategoria: jest(wydatek ? wydatki : wplywy) ? o.kategoria : "",
+      wydatek,
       poz: z.kandydaci?.includes(Number(o.poz)) ? Number(o.poz) : null,
     });
   }

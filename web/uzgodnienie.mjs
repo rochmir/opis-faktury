@@ -10,10 +10,20 @@ const zeZnakiem = (w) => (w.wydatek ? -w.suma : w.suma);
 const pl = (data) => data.split("-").reverse().join(".");
 const grupuj = (lista, klucz) => lista.reduce((m, x) => m.set(klucz(x), [...(m.get(klucz(x)) || []), x]), new Map());
 const pustyNumer = (n) => /^(x+|-*|brakuje numeru)$/i.test(n.trim());
+// Wpływ nie ma własnego dokumentu: jego numerem jest numer wyciągu.
+const numerDomyslny = (o, wydatek) => (wydatek ? BRAK_NUMERU : o.wyciag);
+
+/** Kategoria nowego wpisu. Ujemna operacja to wydatek albo wpływ z minusem (np. zwrot składki). */
+export function ustawKategorie(z, nazwa, wydatek) {
+  const o = z.operacja;
+  if (z.jest.numer === numerDomyslny(o, z.wydatek)) z.jest.numer = numerDomyslny(o, wydatek);
+  z.wydatek = wydatek;
+  z.jest.kwoty = { [nazwa]: wydatek ? -o.kwota : o.kwota };
+}
 
 /** Pary wpis–operacja. Sama kwota z datą nie wystarcza, gdy pasuje więcej niż jedna para. */
 function dopasuj(wpisy, operacje) {
-  const slowa = new Map([...wpisy.map((w) => [w, wyrazy(`${w.opis} ${w.numer}`)]), ...operacje.map((o) => [o, wyrazy(o.opis)])]);
+  const slowa = new Map([...wpisy.map((w) => [w, wyrazy(`${w.opis} ${/^\d+\/\d{4}$/.test(w.numer) ? "" : w.numer}`)]), ...operacje.map((o) => [o, wyrazy(o.opis)])]);
   const ile = new Map();
   for (const zbior of slowa.values()) for (const s of zbior) ile.set(s, (ile.get(s) || 0) + 1);
   // Rzadkie słowo (nazwisko, numer FV) waży dużo, „składka” prawie nic.
@@ -81,7 +91,6 @@ export function uzgodnij({ ksiazka, operacje, stawki = null, okres }) {
   operacje = [...new Map(operacje.map((o) => [`${o.id}|${o.data}|${o.kwota}|${o.saldo}`, o])).values()];
   const daty = operacje.map((o) => o.data).sort();
   okres ??= { od: daty[0] ?? "", do: daty.at(-1) ?? "" };
-  const rr = String(ksiazka.rok).slice(2);
   const zRoku = operacje.filter((o) => o.data.startsWith(String(ksiazka.rok)));
   const zmiany = [], zaliczki = [];
   const migawka = (w) => ({ data: w.data, opis: w.opis, numer: w.numer, kwoty: { ...w.kwoty } });
@@ -130,10 +139,10 @@ export function uzgodnij({ ksiazka, operacje, stawki = null, okres }) {
       powody.push(`podział składki z ustawień drużyny: ${zl(stawki.skladka)} + ${zl(stawki.wplata - stawki.skladka)}`);
     }
     if (pustyNumer(w.numer)) {
-      const numer = w.wydatek ? BRAK_NUMERU : `${w.lp}/${rr}`;
-      if (numer !== w.numer) {
+      const numer = w.wydatek ? BRAK_NUMERU : para?.o.wyciag;
+      if (numer && numer !== w.numer) {
         jest.numer = numer;
-        powody.push(w.wydatek ? "wydatek bez numeru dokumentu" : "numer wpływu według pozycji w książce");
+        powody.push(w.wydatek ? "wydatek bez numeru dokumentu" : "wpływ bez numeru dostaje numer wyciągu");
       }
     }
     if (!powody.length) continue;
@@ -143,8 +152,6 @@ export function uzgodnij({ ksiazka, operacje, stawki = null, okres }) {
     else zmiany.push({ id: `zmien-${w.id}`, rodzaj: "zmien", lp: w.lp, wpis: w.id, wydatek: w.wydatek, operacja: para?.o ?? null, bylo: migawka(w), jest, powod });
   }
 
-  // Nowy wpis dostaje następny wolny numer; l.p. ustali ZiHeR po zapisie.
-  let numer = Math.max(0, ...ksiazka.wpisy.map((w) => Number(w.numer.match(new RegExp(`^(\\d+)/${rr}$`))?.[1] ?? 0)));
   const wolneWpisy = ksiazka.wpisy.filter((w) => !pary.has(w));
   for (const o of wolneOp()) {
     const wydatek = o.kwota < 0, zl_ = `${zl(o.kwota)} zł z ${pl(o.data)}`;
@@ -177,7 +184,7 @@ export function uzgodnij({ ksiazka, operacje, stawki = null, okres }) {
     const dalsze = ksiazka.wpisy.filter((w) => w.data > o.data);
     if (dalsze.length) powod += ` Dopisanie przesunie l.p. od poz. ${Math.min(...dalsze.map((w) => w.lp))}.`;
     zmiany.push({ id: `dodaj-${o.nr}`, rodzaj: "dodaj", lp: null, wpis: null, wydatek: kierunek, operacja: o, bylo: null,
-      jest: { data: o.data, opis, numer: kierunek ? BRAK_NUMERU : `${++numer}/${rr}`, kwoty }, powod });
+      jest: { data: o.data, opis, numer: numerDomyslny(o, kierunek), kwoty }, powod });
   }
 
   const braki = ksiazka.wpisy.flatMap((w) => {

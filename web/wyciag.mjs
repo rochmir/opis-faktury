@@ -43,7 +43,7 @@ export function czytajWyciag(strony) {
       const data = lewa[0]?.x < 100 && DATA.test(lewa[0].str) ? iso(lewa.shift().str) : "";
       if (data && kwoty.length === 2 && kwoty.every((k) => KWOTA.test(k))) {
         operacje.push({
-          nr: `${nr}-${operacje.length + 1}`, data, data_waluty: "",
+          nr: `${nr}-${operacje.length + 1}`, wyciag: nr, data, data_waluty: "",
           id: lewa.filter((k) => k.x < 215).map((k) => k.str).join(" "),
           typ: lewa.filter((k) => k.x >= 215).map((k) => k.str).join(" "),
           kwota: grosze(kwoty[0]), saldo: grosze(kwoty[1]), opis: "",

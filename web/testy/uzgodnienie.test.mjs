@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { uzgodnij } from "../uzgodnienie.mjs";
+import { uzgodnij, ustawKategorie } from "../uzgodnienie.mjs";
 
 let saldo;
-const op = (nr, data, kwota, opis, inne = {}) => ({ nr, data, data_waluty: data, id: `1000FE${nr}`, typ: "PRZELEW", kwota, saldo: (saldo += kwota), opis, ...inne });
+const op = (nr, data, kwota, opis, inne = {}) => ({ nr, wyciag: "3/2030", data, data_waluty: data, id: `1000FE${nr}`, typ: "PRZELEW", kwota, saldo: (saldo += kwota), opis, ...inne });
 const wpis = (lp, data, opis, kwoty, inne = {}) => ({ lp, id: String(100 + lp), data, opis, numer: `${lp}/30`, wydatek: false, kwoty, suma: Object.values(kwoty).reduce((a, b) => a + b, 0), ...inne });
 const ksiazka = (wpisy) => ({ id: "1", rok: 2030, saldo_poczatkowe: 100000, wpisy });
 const stawki = { wplata: 45000, skladka: 30000 };
@@ -21,7 +21,7 @@ test("data, podział i numer poprawiane jednym wpisem z powodem", () => {
     operacje: [op("1", "2030-03-04", 45000, "Wymyślony Zenobiusz")], stawki });
   const [z] = r.zmiany;
   assert.equal(z.rodzaj, "zmien");
-  assert.deepEqual([z.jest.data, z.jest.numer, z.jest.kwoty], ["2030-03-04", "1/30", SKL]);
+  assert.deepEqual([z.jest.data, z.jest.numer, z.jest.kwoty], ["2030-03-04", "3/2030", SKL]);
   assert.match(z.powod, /04\.03\.2030.*300,00 \+ 150,00.*numer/);
 });
 
@@ -49,10 +49,31 @@ test("brakująca operacja: propozycja bez kopiowania tytułu, z ostrzeżeniem o 
   const r = uzgodnij({ ksiazka: ksiazka([wpis(1, "2030-03-09", "dotacja gminna", { Pozostałe: 100 })]),
     operacje: [op("1", "2030-03-04", 45000, "skladka Wymyślony"), op("2", "2030-03-05", -500, "Karta"), op("3", "2030-03-09", 100, "dotacja gminna")], stawki });
   const [a, b] = r.zmiany;
-  assert.deepEqual([a.rodzaj, a.wydatek, a.jest.kwoty, a.jest.numer], ["dodaj", false, SKL, "2/30"]);
+  assert.deepEqual([a.rodzaj, a.wydatek, a.jest.kwoty, a.jest.numer], ["dodaj", false, SKL, "3/2030"]);
   assert.ok(!/Wymyślony/.test(a.jest.opis));
   assert.match(a.powod, /przesunie l\.p\. od poz\. 1/);
   assert.deepEqual([b.wydatek, b.jest.kwoty, b.jest.numer], [true, { Inne: 500 }, "brakuje numeru"]);
+});
+
+test("ujemna operacja może być wpływem z minusem; wpisany numer zostaje", () => {
+  const r = uzgodnij({ ksiazka: ksiazka([]), operacje: [op("1", "2030-03-05", -45000, "zwrot skladki")] });
+  const [z] = r.zmiany;
+  ustawKategorie(z, "Darowizny", false);
+  assert.deepEqual([z.wydatek, z.jest.kwoty, z.jest.numer], [false, { Darowizny: -45000 }, "3/2030"]);
+  ustawKategorie(z, "Inne", true);
+  assert.deepEqual([z.wydatek, z.jest.kwoty, z.jest.numer], [true, { Inne: 45000 }, "brakuje numeru"]);
+  z.jest.numer = "KP 1";
+  ustawKategorie(z, "Darowizny", false);
+  assert.equal(z.jest.numer, "KP 1");
+  // zapisany tak wpis pasuje potem do tej samej operacji
+  saldo = 100000;
+  const po = uzgodnij({ ksiazka: ksiazka([wpis(1, "2030-03-05", "zwrot składki", { Darowizny: -45000 }, { numer: "3/2030" })]), operacje: [op("1", "2030-03-05", -45000, "zwrot skladki")] });
+  assert.deepEqual([po.zmiany, po.saldo.roznica], [[], 0]);
+});
+
+test("wpływ bez numeru i bez operacji na wyciągu: numeru nie zmyślamy", () => {
+  const r = uzgodnij({ ksiazka: ksiazka([wpis(1, "2030-07-01", "wpłata", { Darowizny: 100 }, { numer: "" })]), operacje: [], okres: { od: "2030-03-01", do: "2030-03-31" } });
+  assert.deepEqual(r.zmiany, []);
 });
 
 test("zwrot błędnego przelewu: oba wpisy w Pozostałe z przeciwnym znakiem", () => {
