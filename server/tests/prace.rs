@@ -2,10 +2,12 @@
 
 mod common;
 
+use std::io::{Read, Write};
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use common::*;
+use opis_server::net::{Net, RealNet};
 use serde_json::{Value, json};
 
 const TEXT: &str = "Faktura FV/7/2026\nNamiot rodzinny 500,00";
@@ -144,4 +146,24 @@ async fn numer_czyta_tylko_brzegi_dlugiego_dokumentu() {
     let sent = s.net.number_calls()[0]["contents"].to_string();
     assert!(sent.contains("POCZATEK") && sent.contains("KONIEC") && !sent.contains("SRODEK"));
     assert!(s.net.item_calls()[0]["contents"].to_string().contains("SRODEK"));
+}
+
+/// Przejście na wyższy poziom zależy od treści błędu prawdziwego klienta, więc pilnuje jej test.
+#[test]
+fn prawdziwy_klient_zglasza_400_tak_jak_czyta_to_wybor_poziomu() {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}/m:generateContent", listener.local_addr().unwrap());
+    let server = std::thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        let (mut seen, mut buf) = (Vec::new(), [0u8; 1024]);
+        while !String::from_utf8_lossy(&seen).trim_end().ends_with('}') {
+            let n = stream.read(&mut buf).unwrap();
+            assert!(n > 0);
+            seen.extend_from_slice(&buf[..n]);
+        }
+        stream.write_all(b"HTTP/1.1 400 Bad Request\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}").unwrap();
+    });
+    let error = RealNet.gemini(&url, "k", &json!({"a": 1})).unwrap_err();
+    server.join().unwrap();
+    assert!(error.contains("status: 400"), "{error}");
 }
