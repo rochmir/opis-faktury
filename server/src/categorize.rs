@@ -9,6 +9,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::ai::{self, Ai, Input, MAX_ITEMS, Output, Task};
+use crate::sejf::Klucz;
 use crate::{App, Error, Result, catmemory, modele, service, util};
 
 const KAC_WORD: &str = "kaucj";
@@ -138,11 +139,11 @@ fn decode_scan(request: &Request, local: bool) -> Result<Option<Skan>> {
 }
 
 /// Skategoryzuj pozycje (blokujące).
-pub fn run(app: &App, user: &str, request: Request) -> Result<Value> {
+pub fn run(app: &App, user: &str, sejf: Option<&Klucz>, request: Request) -> Result<Value> {
     if !["receipt_ocr", "pdf_text", "text"].contains(&request.source.as_str()) {
         return Err(Error::new(422, "Niepoprawne pole 'source'."));
     }
-    let own = modele::for_invoices(app, user)?;
+    let own = modele::for_invoices(app, user, sejf)?;
     let own = own.as_ref();
     let local = own.is_some_and(ai::Wlasny::lokalny);
     let scan = decode_scan(&request, local)?;

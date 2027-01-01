@@ -16,6 +16,7 @@ pub mod modele;
 pub mod net;
 pub mod profiles;
 pub mod rozszerzenie;
+pub mod sejf;
 pub mod service;
 pub mod session;
 pub mod users;

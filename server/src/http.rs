@@ -10,7 +10,7 @@ use axum::body::Bytes;
 use axum::extract::{ConnectInfo, DefaultBodyLimit, FromRequest, FromRequestParts, Multipart, Path, Query, Request, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header, request::Parts};
 use axum::middleware::{self, Next};
-use axum::response::{IntoResponse, Response};
+use axum::response::{AppendHeaders, IntoResponse, Response};
 use axum::routing::{delete, get, post, put};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
@@ -23,7 +23,7 @@ use crate::categorize::{self, LearnItem};
 use crate::druzyna::{self, DruzynaIn};
 use crate::modele::{self, ModelIn, Wybor, ZadaniaIn};
 use crate::service::{self, DocumentIn};
-use crate::{App, Error, Result, collect, google, ksef, profiles, rozszerzenie, session, users, util};
+use crate::{App, Error, Result, collect, google, ksef, profiles, rozszerzenie, sejf, session, users, util};
 
 const MAX_AI_TEXT_CHARS: usize = 100_000;
 const MIB: usize = 1024 * 1024;
@@ -74,6 +74,16 @@ impl FromRequestParts<Arc<App>> for User {
     type Rejection = Error;
     async fn from_request_parts(parts: &mut Parts, app: &Arc<App>) -> Result<Self> {
         session_user(app, &parts.headers).await?.map(User).ok_or_else(|| Error::new(401, "Wymagane logowanie."))
+    }
+}
+
+/// Otwarty klucz konta z ciasteczka (`sejf.rs`).
+struct Sejf(Option<sejf::Klucz>);
+
+impl FromRequestParts<Arc<App>> for Sejf {
+    type Rejection = Error;
+    async fn from_request_parts(parts: &mut Parts, _: &Arc<App>) -> Result<Self> {
+        Ok(Sejf(sejf::z_ciasteczka(&cookies(&parts.headers))))
     }
 }
 
@@ -196,8 +206,13 @@ async fn login(State(app): Shared, ClientIp(ip): ClientIp, Json(body): Json<Logi
         session::require_captcha(&app, body.captcha.as_deref(), &ip)?;
         let email = session::check_credentials(&app, &ip, &body.email, &body.password)?;
         crate::log!("login ok: {email} ({ip})");
-        let cookie = session::login_cookie(&app, &email);
-        Ok(([(header::SET_COOKIE, cookie)], axum::Json(json!({"email": email}))).into_response())
+        // Kłopot z sejfem nie może zablokować logowania.
+        let key = sejf::otworz(&app, &email, &body.password).unwrap_or_else(|e| {
+            crate::log!("sejf: {email}: {e}");
+            None
+        });
+        let cookies = [session::login_cookie(&app, &email), sejf::ciasteczko(&app.config, key.as_ref())];
+        Ok((AppendHeaders(cookies.map(|c| (header::SET_COOKIE, c))), axum::Json(json!({"email": email}))).into_response())
     })
     .await
 }
@@ -247,7 +262,8 @@ async fn google_callback(
         let page = "<!doctype html><html lang=\"pl\"><meta charset=\"utf-8\"><meta http-equiv=\"refresh\" content=\"0;url=/\">\
                     <title>Logowanie</title><p>Zalogowano. <a href=\"/\">Przejdź do aplikacji</a>";
         let mut response = ([(header::CONTENT_TYPE, "text/html; charset=utf-8")], page).into_response();
-        for cookie in [session::login_cookie(&app, &email), google::clear_cookie(&app.config)] {
+        // Bez hasła nie ma czym otworzyć sejfu z kluczami API.
+        for cookie in [session::login_cookie(&app, &email), google::clear_cookie(&app.config), sejf::ciasteczko(&app.config, None)] {
             response.headers_mut().append(header::SET_COOKIE, HeaderValue::from_str(&cookie).map_err(Error::internal)?);
         }
         Ok(response)
@@ -279,7 +295,8 @@ async fn ksef_list(State(app): Shared, Admin(_): Admin, Query(query): Query<Hash
 }
 
 fn logged_out(app: &App) -> Response {
-    ([(header::SET_COOKIE, session::logout_cookie(&app.config))], axum::Json(json!({"ok": true}))).into_response()
+    let cookies = [session::logout_cookie(&app.config), sejf::ciasteczko(&app.config, None)];
+    (AppendHeaders(cookies.map(|c| (header::SET_COOKIE, c))), axum::Json(json!({"ok": true}))).into_response()
 }
 
 async fn logout(State(app): Shared) -> Response {
@@ -384,7 +401,12 @@ struct PasswordChangeIn {
 async fn change_password(State(app): Shared, User(user): User, Json(body): Json<PasswordChangeIn>) -> Reply {
     max_len(&[("old", &body.old, 500), ("new", &body.new, 500)])?;
     blocking(move || {
+        let verified = app.users.verify(&user, &body.old)?;
+        let key = if verified { sejf::otworz(&app, &user, &body.old)? } else { None };
         app.users.change_password(&user, &body.old, &body.new)?;
+        if let Some(key) = key {
+            sejf::przeloz(&app, &user, &body.new, &key)?;
+        }
         crate::log!("password change: {user}");
         ok(json!({"ok": true}))
     })
@@ -684,9 +706,9 @@ async fn documents(State(app): Shared, User(user): User, Json(body): Json<Docume
 }
 
 // --- AI -----------------------------------------------------------------------------
-async fn ai_status(State(app): Shared, User(user): User) -> Reply {
+async fn ai_status(State(app): Shared, User(user): User, Sejf(sejf): Sejf) -> Reply {
     let worker = app.clone();
-    let own = blocking(move || modele::for_invoices(&worker, &user)).await?;
+    let own = blocking(move || modele::for_invoices(&worker, &user, sejf.as_ref())).await?;
     ok(json!({
         "enabled": app.ai.enabled_for(own.as_ref()),
         "tasks": ai::TASKS.iter().map(|t| t.name).collect::<Vec<_>>(),
@@ -722,7 +744,7 @@ async fn invoice_form(app: &Arc<App>, request: Request) -> Result<(Option<Vec<u8
     Ok((pdf, text.filter(|t| !t.trim().is_empty())))
 }
 
-async fn ai_invoice_number(State(app): Shared, User(user): User, request: Request) -> Reply {
+async fn ai_invoice_number(State(app): Shared, User(user): User, Sejf(sejf): Sejf, request: Request) -> Reply {
     let (pdf, text) = invoice_form(&app, request).await?;
     blocking(move || {
         // Serwer nie czyta PDF-ów: plik idzie do modelu w całości.
@@ -739,7 +761,7 @@ async fn ai_invoice_number(State(app): Shared, User(user): User, request: Reques
             }
             _ => return Err(Error::user("Podaj plik PDF albo tekst faktury (dokładnie jedno z nich).")),
         };
-        let own = modele::for_invoices(&app, &user)?;
+        let own = modele::for_invoices(&app, &user, sejf.as_ref())?;
         if own.as_ref().is_some_and(ai::Wlasny::lokalny) {
             return Err(Error::new(409, "Do faktur wybrano model lokalny — wywołuje go przeglądarka."));
         }
@@ -753,8 +775,8 @@ async fn ai_invoice_number(State(app): Shared, User(user): User, request: Reques
     .await
 }
 
-async fn ai_categorize(State(app): Shared, User(user): User, Json(body): Json<categorize::Request>) -> Reply {
-    blocking(move || ok(categorize::run(&app, &user, body)?)).await
+async fn ai_categorize(State(app): Shared, User(user): User, Sejf(sejf): Sejf, Json(body): Json<categorize::Request>) -> Reply {
+    blocking(move || ok(categorize::run(&app, &user, sejf.as_ref(), body)?)).await
 }
 
 #[derive(Deserialize)]
@@ -764,13 +786,13 @@ struct ForwardIn {
     tekst: String,
 }
 
-async fn ai_forward(State(app): Shared, User(user): User, Json(body): Json<ForwardIn>) -> Reply {
+async fn ai_forward(State(app): Shared, User(user): User, Sejf(sejf): Sejf, Json(body): Json<ForwardIn>) -> Reply {
     max_len(&[("model_id", &body.model_id, 64), ("instrukcja", &body.instrukcja, 20_000), ("tekst", &body.tekst, 200_000)])?;
     if body.instrukcja.trim().is_empty() || body.tekst.trim().is_empty() {
         return Err(Error::user("Podaj instrukcję i tekst."));
     }
     blocking(move || {
-        let own = modele::cloud(&app, &user, &body.model_id)?;
+        let own = modele::cloud(&app, &user, sejf.as_ref(), &body.model_id)?;
         let text = app.ai.forward(&user, &own, &body.instrukcja, &body.tekst)?;
         crate::log!("ai przekaz: {user}");
         ok(json!({"tekst": text}))
@@ -786,7 +808,7 @@ struct DescribeIn {
     pozycje: Vec<String>,
 }
 
-async fn ai_describe(State(app): Shared, User(user): User, Json(body): Json<DescribeIn>) -> Reply {
+async fn ai_describe(State(app): Shared, User(user): User, Sejf(sejf): Sejf, Json(body): Json<DescribeIn>) -> Reply {
     max_len(&[("haslo", &body.haslo, 300), ("kategoria", &body.kategoria, 10)])?;
     if body.pozycje.len() > ai::MAX_ITEMS {
         return Err(Error::new(422, "Za dużo pozycji."));
@@ -813,7 +835,7 @@ async fn ai_describe(State(app): Shared, User(user): User, Json(body): Json<Desc
         }
     }
     blocking(move || {
-        let own = match modele::for_descriptions(&app, &user)? {
+        let own = match modele::for_descriptions(&app, &user, sejf.as_ref())? {
             Wybor::Wspolny => None,
             Wybor::Wlasny(own) => Some(own),
             Wybor::Lokalny(_) => {
@@ -836,18 +858,18 @@ async fn get_models(State(app): Shared, User(user): User) -> Reply {
     blocking(move || ok(modele::list(&app, &user)?)).await
 }
 
-async fn add_model(State(app): Shared, User(user): User, Json(body): Json<ModelIn>) -> Reply {
+async fn add_model(State(app): Shared, User(user): User, Sejf(sejf): Sejf, Json(body): Json<ModelIn>) -> Reply {
     blocking(move || {
-        let model = modele::save(&app, &user, None, &body)?;
+        let model = modele::save(&app, &user, sejf.as_ref(), None, &body)?;
         crate::log!("model add: {user}");
         ok(model)
     })
     .await
 }
 
-async fn update_model(State(app): Shared, User(user): User, Path(id): Path<String>, Json(body): Json<ModelIn>) -> Reply {
+async fn update_model(State(app): Shared, User(user): User, Sejf(sejf): Sejf, Path(id): Path<String>, Json(body): Json<ModelIn>) -> Reply {
     blocking(move || {
-        let model = modele::save(&app, &user, Some(&id), &body)?;
+        let model = modele::save(&app, &user, sejf.as_ref(), Some(&id), &body)?;
         crate::log!("model update: {user}");
         ok(model)
     })

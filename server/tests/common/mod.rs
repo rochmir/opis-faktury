@@ -240,6 +240,8 @@ impl Reply {
 pub struct Client<'a> {
     pub server: &'a Server,
     pub cookie: Option<String>,
+    /// Ciasteczko z otwartym kluczem konta.
+    pub sejf: Option<String>,
     pub ip: Option<String>,
 }
 
@@ -260,8 +262,10 @@ impl Client<'_> {
         if !content_type.is_empty() {
             request = request.header("content-type", content_type);
         }
-        if let Some(cookie) = &self.cookie {
-            request = request.header("cookie", format!("opisfv_session={cookie}"));
+        let named = [("opisfv_session", &self.cookie), (opis_server::sejf::COOKIE, &self.sejf)];
+        let sent: Vec<String> = named.iter().filter_map(|(n, v)| Some(format!("{n}={}", v.as_ref()?))).collect();
+        if !sent.is_empty() {
+            request = request.header("cookie", sent.join("; "));
         }
         for (k, v) in headers {
             request = request.header(*k, *v);
@@ -272,9 +276,14 @@ impl Client<'_> {
         let response = self.server.router.clone().oneshot(request.body(Body::from(body)).unwrap()).await.unwrap();
         let status = response.status().as_u16();
         let headers = response.headers().clone();
-        if let Some(set) = headers.get("set-cookie").and_then(|v| v.to_str().ok()) {
-            let value = set.split(';').next().unwrap().split_once('=').unwrap().1;
-            self.cookie = (value != "null").then(|| value.to_string());
+        for set in headers.get_all("set-cookie").iter().filter_map(|v| v.to_str().ok()) {
+            let (name, value) = set.split(';').next().unwrap().split_once('=').unwrap();
+            let value = (value != "null" && !value.is_empty()).then(|| value.to_string());
+            match name {
+                "opisfv_session" => self.cookie = value,
+                opis_server::sejf::COOKIE => self.sejf = value,
+                _ => {}
+            }
         }
         let body = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap().to_vec();
         Reply { status, headers, body }
@@ -316,14 +325,19 @@ impl Server {
     }
 
     pub fn anon(&self) -> Client<'_> {
-        Client { server: self, cookie: None, ip: None }
+        Client { server: self, cookie: None, sejf: None, ip: None }
     }
 
     /// Zalogowany klient — ciasteczko podpisane bez liczenia Argon2.
     pub fn as_user(&self, email: &str) -> Client<'_> {
         let set = opis_server::session::login_cookie(&self.app, email);
         let cookie = set.split(';').next().unwrap().split_once('=').unwrap().1.to_string();
-        Client { server: self, cookie: Some(cookie), ip: None }
+        let key = opis_server::sejf::otworz(&self.app, email, PW).unwrap();
+        let sejf = key.map(|k| {
+            let set = opis_server::sejf::ciasteczko(&self.app.config, Some(&k));
+            set.split(';').next().unwrap().split_once('=').unwrap().1.to_string()
+        });
+        Client { server: self, cookie: Some(cookie), sejf, ip: None }
     }
 
     /// Poczekaj na naukę pamięci kategorii w tle.

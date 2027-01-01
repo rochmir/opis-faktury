@@ -37,7 +37,15 @@ Zalogowany użytkownik pobiera je ze strony `/rozszerzenie`, razem z instrukcją
 | Faktura czytana przez AI | idzie do modelu od faktur albo na wspólny klucz. Przy modelu lokalnym nie trafia do chmury, ale tekst przechodzi przez serwer aplikacji, bo tam jest pamięć kategorii |
 | Skan bez tekstu | Gemini dostaje PDF, inne modele obrazy stron (do 10); model musi czytać obrazy |
 | Hasło do opisu | bez utajniania; idzie do modelu od opisów albo na wspólny klucz |
-| Własne klucze API | na koncie, zaszyfrowane AES-256-GCM kluczem `KLUCZ_SZYFROWANIA` |
+| Własne klucze API | na koncie, zaszyfrowane (AES-256-GCM). Każde konto ma własny klucz, do którego potrzebne są naraz hasło użytkownika i `KLUCZ_SZYFROWANIA`; same pliki serwera z `.env` nie wystarczą |
+
+### Klucze API użytkowników
+
+Po zalogowaniu hasłem otwarty klucz konta jest tylko w ciasteczku przeglądarki (HttpOnly). Serwer używa go w pamięci na czas zapytania do dostawcy.
+
+- Własna zmiana hasła zachowuje klucze API. Po nadaniu hasła przez administratora trzeba je wpisać ponownie.
+- Utrata albo zmiana `KLUCZ_SZYFROWANIA` też oznacza ponowne wpisanie. Po przywróceniu poprzedniej wartości stare klucze znów działają.
+- Logowanie Google nie otwiera kluczy API, bo nie ma hasła.
 
 ### Utajnianie danych
 

@@ -1,9 +1,9 @@
-//! Własne modele AI użytkownika: `uzytkownicy/<e-mail>/modele.json`, klucze zaszyfrowane AES-256-GCM.
+//! Własne modele AI użytkownika: `uzytkownicy/<e-mail>/modele.json`, klucze zaszyfrowane AES-256-GCM (`sejf.rs`).
 
 use std::net::{Ipv4Addr, Ipv6Addr};
 
 use aes_gcm::aead::{Aead, Payload};
-use aes_gcm::{Aes256Gcm, KeyInit, Nonce};
+use aes_gcm::Nonce;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use serde::de::DeserializeOwned;
@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::ai::Wlasny;
+use crate::sejf::{self, Klucz};
 use crate::{App, Error, Result, users, util};
 
 const FILE: &str = "modele.json";
@@ -136,31 +137,24 @@ pub fn origin(adres: &str) -> Option<String> {
     Some(url.origin().ascii_serialization())
 }
 
-fn cipher(app: &App) -> Result<Aes256Gcm> {
-    let key = app.config.encryption_key.ok_or_else(|| {
-        Error::new(503, "Zapisywanie kluczy API jest wyłączone: administrator nie ustawił KLUCZ_SZYFROWANIA (64 znaki hex).")
-    })?;
-    Ok(Aes256Gcm::new(&key.into()))
-}
-
 /// Szyfrogram jest związany z kontem i modelem: przeniesiony gdzie indziej się nie odszyfruje.
 fn aad(user: &str, id: &str) -> Vec<u8> {
     format!("{}\n{id}", users::normalize_email(user)).into_bytes()
 }
 
-fn encrypt(app: &App, user: &str, id: &str, key: &str) -> Result<String> {
+fn encrypt(app: &App, user: &str, sejf: Option<&Klucz>, id: &str, key: &str) -> Result<String> {
     let nonce = util::random_bytes::<NONCE_BYTES>();
-    let data = cipher(app)?
+    let data = sejf::szyfr(app, user, sejf)?
         .encrypt(Nonce::from_slice(&nonce), Payload { msg: key.as_bytes(), aad: &aad(user, id) })
         .map_err(|_| Error::internal("szyfrowanie klucza"))?;
     Ok(STANDARD.encode([&nonce[..], &data].concat()))
 }
 
-fn decrypt(app: &App, user: &str, entry: &Wpis) -> Result<String> {
+fn decrypt(app: &App, user: &str, sejf: Option<&Klucz>, entry: &Wpis) -> Result<String> {
     if entry.klucz.is_empty() {
         return Err(Error::user("Brak klucza API dla tego modelu. Wpisz go w ustawieniach."));
     }
-    let cipher = cipher(app)?;
+    let cipher = sejf::szyfr(app, user, sejf)?;
     let plain = STANDARD.decode(&entry.klucz).ok().filter(|d| d.len() > NONCE_BYTES).and_then(|data| {
         let (nonce, data) = data.split_at(NONCE_BYTES);
         cipher.decrypt(Nonce::from_slice(nonce), Payload { msg: data, aad: &aad(user, &entry.id) }).ok()
@@ -181,7 +175,7 @@ fn not_found() -> Error {
 }
 
 /// Przepisz dane z żądania do wpisu (nowego albo istniejącego).
-fn apply(app: &App, user: &str, entry: &mut Wpis, input: &ModelIn) -> Result<()> {
+fn apply(app: &App, user: &str, sejf: Option<&Klucz>, entry: &mut Wpis, input: &ModelIn) -> Result<()> {
     let (nazwa, model, dostawca) = (input.nazwa.trim(), input.model.trim(), input.dostawca.as_str());
     if !DOSTAWCY.iter().any(|d| d.0 == dostawca) {
         return Err(Error::user("Nieznany dostawca."));
@@ -217,7 +211,7 @@ fn apply(app: &App, user: &str, entry: &mut Wpis, input: &ModelIn) -> Result<()>
         (entry.klucz, entry.koncowka) = Default::default();
     }
     if let Some(key) = key {
-        entry.klucz = encrypt(app, user, &entry.id, key)?;
+        entry.klucz = encrypt(app, user, sejf, &entry.id, key)?;
         entry.koncowka = key[key.len() - 4..].to_string();
     }
     (entry.nazwa, entry.model, entry.dostawca, entry.adres) = (nazwa.into(), model.into(), dostawca.into(), adres);
@@ -235,7 +229,7 @@ pub fn list(app: &App, user: &str) -> Result<Value> {
 }
 
 /// `id` = `None` dodaje nowy model.
-pub fn save(app: &App, user: &str, id: Option<&str>, input: &ModelIn) -> Result<Value> {
+pub fn save(app: &App, user: &str, sejf: Option<&Klucz>, id: Option<&str>, input: &ModelIn) -> Result<Value> {
     let _guard = app.files.lock().unwrap();
     let mut file: Plik = read_user(app, user, FILE)?;
     let index = match id {
@@ -248,7 +242,7 @@ pub fn save(app: &App, user: &str, id: Option<&str>, input: &ModelIn) -> Result<
             file.modele.len() - 1
         }
     };
-    apply(app, user, &mut file.modele[index], input)?;
+    apply(app, user, sejf, &mut file.modele[index], input)?;
     // Utajniacz dostaje surowe dane, więc po zmianie na chmurę przestaje nim być.
     if file.modele[index].dostawca != LOKALNY && file.zadania.utajnianie == file.modele[index].id {
         file.zadania.utajnianie.clear();
@@ -295,41 +289,41 @@ pub fn set_tasks(app: &App, user: &str, input: ZadaniaIn) -> Result<Value> {
 }
 
 /// Błąd klucza zostaje w `Wlasny` i wychodzi dopiero przy wywołaniu — bez cichego przejścia na wspólny klucz.
-fn own(app: &App, user: &str, entry: &Wpis) -> Wlasny {
-    Wlasny { dostawca: entry.dostawca.clone(), model: entry.model.clone(), klucz: decrypt(app, user, entry) }
+fn own(app: &App, user: &str, sejf: Option<&Klucz>, entry: &Wpis) -> Wlasny {
+    Wlasny { dostawca: entry.dostawca.clone(), model: entry.model.clone(), klucz: decrypt(app, user, sejf, entry) }
 }
 
-fn choose(app: &App, user: &str, task: impl Fn(&Zadania) -> &String) -> Result<Wybor> {
+fn choose(app: &App, user: &str, sejf: Option<&Klucz>, task: impl Fn(&Zadania) -> &String) -> Result<Wybor> {
     let file: Plik = read_user(app, user, FILE)?;
     let id = task(&file.zadania);
     Ok(match file.modele.iter().find(|m| m.id == *id) {
         None => Wybor::Wspolny,
         Some(m) if m.dostawca == LOKALNY => Wybor::Lokalny(m.model.clone()),
-        Some(m) => Wybor::Wlasny(own(app, user, m)),
+        Some(m) => Wybor::Wlasny(own(app, user, sejf, m)),
     })
 }
 
 /// Model do zadań na fakturze; `None` = wspólny klucz. Lokalnego serwer nie woła (`Wlasny::lokalny`).
-pub fn for_invoices(app: &App, user: &str) -> Result<Option<Wlasny>> {
-    Ok(match choose(app, user, |z| &z.fv)? {
+pub fn for_invoices(app: &App, user: &str, sejf: Option<&Klucz>) -> Result<Option<Wlasny>> {
+    Ok(match choose(app, user, sejf, |z| &z.fv)? {
         Wybor::Wlasny(w) => Some(w),
         Wybor::Lokalny(model) => Some(Wlasny { dostawca: LOKALNY.into(), model, klucz: Ok(String::new()) }),
         Wybor::Wspolny => None,
     })
 }
 
-pub fn for_descriptions(app: &App, user: &str) -> Result<Wybor> {
-    choose(app, user, |z| &z.opis)
+pub fn for_descriptions(app: &App, user: &str, sejf: Option<&Klucz>) -> Result<Wybor> {
+    choose(app, user, sejf, |z| &z.opis)
 }
 
 /// Własny model w chmurze po id (dla `/api/ai/przekaz`).
-pub fn cloud(app: &App, user: &str, id: &str) -> Result<Wlasny> {
+pub fn cloud(app: &App, user: &str, sejf: Option<&Klucz>, id: &str) -> Result<Wlasny> {
     let file: Plik = read_user(app, user, FILE)?;
     let entry = file.modele.iter().find(|m| m.id == id).ok_or_else(not_found)?;
     if entry.dostawca == LOKALNY {
         return Err(Error::user("Model lokalny wywołuje przeglądarka, nie serwer."));
     }
-    Ok(own(app, user, entry))
+    Ok(own(app, user, sejf, entry))
 }
 
 /// Originy modeli lokalnych użytkownika dla `connect-src`.

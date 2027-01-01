@@ -644,3 +644,81 @@ fn prawdziwa_siec_nie_idzie_za_przekierowaniem() {
     assert_eq!(RealNet.post_json(&url, &[("x-api-key", "k")], &json!({})), Err(NetError::Status(307)));
     assert!(server.join().unwrap().to_lowercase().contains("x-api-key: k"));
 }
+
+async fn login<'a>(s: &'a Server, password: &str) -> Client<'a> {
+    let mut c = s.anon();
+    let r = c.post("/auth/login", json!({"email": USER, "password": password})).await;
+    assert_eq!(r.status, 200, "{}", r.text());
+    c
+}
+
+async fn unlocked(s: &Server, c: &mut Client<'_>, id: &str) -> bool {
+    answers(s, openai_reply("ok"));
+    let r = forward(c, id).await;
+    assert!(r.status == 200 || r.text().contains("zaloguj ponownie") || r.text().contains("Wpisz klucz ponownie"), "{}", r.text());
+    r.status == 200
+}
+
+#[tokio::test]
+async fn kluczy_api_nie_otworzy_serwer_bez_hasla_uzytkownika() {
+    let s = server(&VARS);
+    let mut c = login(&s, PW).await;
+    let id = add(&mut c, cloud("openai", "gpt")).await;
+    let account_key = c.sejf.clone().unwrap();
+    assert!(unlocked(&s, &mut c, &id).await);
+    // Na dysku nie ma ani klucza API, ani otwartego klucza konta.
+    let dir = file(&s).parent().unwrap().to_path_buf();
+    for entry in std::fs::read_dir(dir).unwrap().flatten().filter(|e| e.path().is_file()) {
+        let data = String::from_utf8_lossy(&std::fs::read(entry.path()).unwrap()).into_owned();
+        assert!(!data.contains(SEKRET) && !data.contains(&account_key), "{:?}", entry.path());
+    }
+    // Ważna sesja (administrator serwera umie ją podpisać) bez klucza konta albo z cudzym nic nie otwiera.
+    let other = s.as_user(ADMIN).sejf;
+    for sejf in [None, other, Some("zepsute".to_string())] {
+        c.sejf = sejf;
+        assert!(!unlocked(&s, &mut c, &id).await);
+        assert_eq!(c.post("/api/modele", cloud("openai", "gpt")).await.status, 400);
+    }
+    // Nowe logowanie otwiera ten sam sejf, wylogowanie zabiera klucz z przeglądarki.
+    let mut c = login(&s, PW).await;
+    assert!(unlocked(&s, &mut c, &id).await);
+    c.post("/auth/logout", json!({})).await;
+    assert!(c.cookie.is_none() && c.sejf.is_none());
+}
+
+#[tokio::test]
+async fn zmiana_hasla_zachowuje_klucze_a_reset_administratora_nie() {
+    let s = server(&VARS);
+    let mut c = login(&s, PW).await;
+    let id = add(&mut c, cloud("openai", "gpt")).await;
+    let change = |old: &str, new: &str| json!({"old": old, "new": new});
+    assert_eq!(c.post("/api/account/password", change("zle-haslo-123", "nowe-haslo-123")).await.status, 400);
+    assert!(unlocked(&s, &mut login(&s, PW).await, &id).await);
+    assert_eq!(c.post("/api/account/password", change(PW, "nowe-haslo-123")).await.status, 200);
+    assert!(unlocked(&s, &mut c, &id).await); // trwająca sesja działa dalej
+    assert!(unlocked(&s, &mut login(&s, "nowe-haslo-123").await, &id).await);
+
+    let r = s.as_user(ADMIN).post(&format!("/api/admin/users/{USER}/password"), json!({"password": "od-admina-1234"})).await;
+    assert_eq!(r.status, 200, "{}", r.text());
+    let mut fresh = login(&s, "od-admina-1234").await;
+    assert!(!unlocked(&s, &mut fresh, &id).await);
+    assert!(!unlocked(&s, &mut c, &id).await); // stara sesja nie pasuje do nowego sejfu
+    assert_eq!(fresh.put(&format!("/api/modele/{id}"), cloud("openai", "gpt")).await.status, 200);
+    assert!(unlocked(&s, &mut fresh, &id).await);
+}
+
+#[tokio::test]
+async fn inny_klucz_serwera_ani_zepsuty_sejf_nie_kasuja_danych_i_nie_blokuja_logowania() {
+    let s = server(&VARS);
+    login(&s, PW).await;
+    let path = file(&s).with_file_name("sejf.json");
+    let mut vault: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    vault["serwer"] = json!("inny");
+    for content in [vault.to_string(), "{".to_string()] {
+        std::fs::write(&path, &content).unwrap();
+        let mut c = login(&s, PW).await;
+        assert!(c.sejf.is_none());
+        assert_eq!(c.get("/api/modele").await.status, 200);
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), content);
+    }
+}

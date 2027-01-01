@@ -45,7 +45,7 @@ pub fn validate_password(password: &str) -> Result<()> {
     Ok(())
 }
 
-fn hasher() -> Argon2<'static> {
+pub(crate) fn hasher() -> Argon2<'static> {
     let params = Params::new(M_COST, T_COST, P_COST, Some(HASH_LEN)).expect("stałe parametry Argon2");
     Argon2::new(Algorithm::Argon2id, Version::V0x13, params)
 }

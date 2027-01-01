@@ -74,7 +74,7 @@ pub fn unsign(secret: &str, cookie: &str, max_age: i64, now: i64) -> Option<Valu
     serde_json::from_slice(&STANDARD.decode(data).ok()?).ok()
 }
 
-fn cookie_flags(config: &Config) -> &'static str {
+pub(crate) fn cookie_flags(config: &Config) -> &'static str {
     if config.cookie_secure { "httponly; samesite=strict; secure" } else { "httponly; samesite=strict" }
 }
 
