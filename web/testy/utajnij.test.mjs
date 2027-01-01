@@ -24,7 +24,7 @@ test("faktura: kwoty, NIP i numery zostają, telefon, e-mail i konto znikają", 
   const zostaje = "Faktura FV/12/2026/000123 NIP 1234567890 123-456-78-90 | 2 x 3.49 6.98 12.00 1 234,56 2026-05-04 5901234123457";
   assert.equal(ukryj(zostaje, { fragmenty: [], faktura: true }).tekst, zostaje);
   const mapa = new Map();
-  const { tekst } = ukryj(`Jan Zmyślony tel. +48 600-700-800, 600700800, a@b.pl, ${KONTO} do zapłaty 12,00`, { fragmenty: ["Jan Zmyślony"], faktura: true, mapa });
+  const { tekst } = ukryj(`Jan Zmyślony tel. +48 600-700-800, 600700800, tel.600700800, tel.600 700 800, a@b.pl, ${KONTO} do zapłaty 12,00`, { fragmenty: ["Jan Zmyślony"], faktura: true, mapa });
   assert.ok(!/600|a@b|2222|zmyślony/i.test(tekst), tekst);
   assert.match(tekst, /do zapłaty 12,00$/);
   assert.match(odkryj(tekst, mapa), /^Jan Zmyślony tel/);

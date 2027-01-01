@@ -56,7 +56,7 @@ export function ukryj(tekst, { slowa = new Set(), mapa = new Map(), fragmenty = 
   t = t.replace(/(?<!\d)\d{2}-\d{3}(?!\d)/g, (m) => odloz(wstaw("ADRES", m)));
   // Daty i kwoty zostają; inne ciągi z co najmniej 9 cyframi (telefon, PESEL, karta) znikają.
   // Na fakturze tylko telefon i PESEL: dłuższe ciągi to kwoty w kolumnach, NIP, kody towarów i numery dokumentów.
-  if (faktura) t = t.replace(/(?<![\d.,/-])(?:(?:\+|00)48[ -]?)?(?:\d{3}([ -]?)\d{3}\1\d{3}|\d{11})(?![\d/]|[.,-]\d)/g, (m) => odloz(wstaw("NUMER", m)));
+  if (faktura) t = t.replace(/(?<![\d,/-]|\d\.)(?:(?:\+|00)48[ -]?)?(?:\d{3}([ -]?)\d{3}\1\d{3}|\d{11})(?![\d/]|[.,-]\d)/g, (m) => odloz(wstaw("NUMER", m)));
   else t = t.replace(/\+?\d(?:[ \-./()]{0,2}\d){8,}/g, (m) => reszta(m));
   function reszta(m) {
     const czesci = m.split(/((?<!\d)(?:\d{4}-\d\d-\d\d|\d{1,2}\.\d{1,2}\.\d{4})(?!\d))/);
