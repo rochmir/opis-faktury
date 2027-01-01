@@ -155,6 +155,7 @@ fn prawdziwy_klient_rozroznia_bledy_i_limit_dobowy() {
         ("400 Bad Request", "{}", NetError::Status(400)),
         ("429 Too Many Requests", r#"{"quotaId":"GenerateRequestsPerMinutePerProjectPerModel"}"#, NetError::Status(429)),
         ("429 Too Many Requests", r#"{"quotaId":"GenerateRequestsPerDayPerProjectPerModel-FreeTier"}"#, NetError::LimitDobowy),
+        ("429 Too Many Requests", r#"{"message":"Free-tier limit: You've reached your free limit for the hour."}"#, NetError::LimitGodzinowy),
     ] {
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let url = format!("http://{}/m:generateContent", listener.local_addr().unwrap());

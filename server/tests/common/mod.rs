@@ -163,12 +163,7 @@ impl Net for FakeNet {
         if let Some(reply) = self.trasa(url) {
             return Ok(reply);
         }
-        match &*self.post_reply.lock().unwrap() {
-            Ok(value) => Ok(value.clone()),
-            Err(NetError::Status(code)) => Err(NetError::Status(*code)),
-            Err(NetError::Polaczenie) => Err(NetError::Polaczenie),
-            Err(NetError::LimitDobowy) => Err(NetError::LimitDobowy),
-        }
+        self.post_reply.lock().unwrap().clone()
     }
 
     fn get(&self, url: &str, headers: &[(&str, &str)]) -> Result<Vec<u8>, NetError> {

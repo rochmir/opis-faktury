@@ -356,6 +356,8 @@ fn log_usage(model: &str, started: Instant, response: &Value) {
 fn limit(e: &NetError) -> Option<Error> {
     match e {
         NetError::LimitDobowy => Some(Error::ai(429, "Wykorzystano dobowy limit zapytań tego klucza API. Wybierz inny model albo włącz płatny plan u dostawcy.")),
+        NetError::LimitGodzinowy => Some(Error::ai(429, "Wykorzystano godzinowy limit darmowego planu u dostawcy. Spróbuj za godzinę albo wybierz inny model.")),
+        NetError::CzasMinal => Some(Error::ai(504, "Model nie odpowiedział na czas. Wybierz szybszy model albo spróbuj później.")),
         NetError::Status(429) => Some(Error::ai(429, "Dostawca ogranicza liczbę zapytań. Spróbuj ponownie za minutę.")),
         _ => None,
     }
@@ -579,8 +581,11 @@ impl Ai {
             other => {
                 // Bez temperatury i limitu tokenów: nie każdy model je przyjmuje.
                 let url = OPENAI_LIKE.iter().find(|p| p.0 == other).ok_or_else(|| Error::internal("nieznany dostawca"))?.1;
-                let body = json!({"model": model, "messages": [
+                let mut body = json!({"model": model, "messages": [
                     {"role": "system", "content": system}, {"role": "user", "content": content(other, &parts)}]});
+                if other == "aimlapi" {
+                    body["reasoning_effort"] = json!("low"); // domyślnie modele myślą tu dłużej
+                }
                 (url.to_string(), vec![("Authorization", bearer.as_str())], body)
             }
         };
@@ -588,15 +593,21 @@ impl Ai {
         let response = if own.dostawca == "gemini" {
             self.least_thinking(model, level, &mut body, |e| *e == NetError::Status(400), |b| self.net.post_json(&url, &headers, b))
         } else {
-            self.net.post_json(&url, &headers, &body)
+            match self.net.post_json(&url, &headers, &body) {
+                // Nie każdy model zna poziom myślenia.
+                Err(NetError::Status(400 | 422)) if body.as_object_mut().is_some_and(|o| o.remove("reasoning_effort").is_some()) => {
+                    self.net.post_json(&url, &headers, &body)
+                }
+                result => result,
+            }
         };
         let response = response.map_err(|e| {
             if let Some(error) = limit(&e) {
-                crate::log!("ai {}: {e:?}", own.dostawca);
+                crate::log!("ai {}: {e:?} po {:.1} s", own.dostawca, started.elapsed().as_secs_f32());
                 return error;
             }
             let NetError::Status(code) = e else {
-                crate::log!("ai {}: brak połączenia", own.dostawca);
+                crate::log!("ai {}: brak połączenia po {:.1} s", own.dostawca, started.elapsed().as_secs_f32());
                 return unavailable();
             };
             crate::log!("ai {}: HTTP {code}", own.dostawca);

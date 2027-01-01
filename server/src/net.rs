@@ -21,12 +21,29 @@ pub trait Net: Send + Sync {
 }
 
 /// Celowo bez treści: odpowiedź dostawcy i komunikaty sieci nie mogą trafić do logów ani do użytkownika.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum NetError {
     Status(u16),
     /// 429 z dobowym limitem (darmowy plan Google): ponawianie dziś nic nie da.
     LimitDobowy,
+    /// 429 z godzinowym limitem darmowego planu (AI/ML API).
+    LimitGodzinowy,
+    /// Dostawca przyjął połączenie, ale nie odpowiedział na czas.
+    CzasMinal,
     Polaczenie,
+}
+
+impl From<ureq::Error> for NetError {
+    fn from(e: ureq::Error) -> Self {
+        let io = match &e {
+            ureq::Error::Timeout(_) => return NetError::CzasMinal,
+            ureq::Error::StatusCode(code) => return NetError::Status(*code),
+            ureq::Error::Io(e) => Some(e.kind()),
+            ureq::Error::Json(e) => e.io_error_kind(),
+            _ => None,
+        };
+        if io == Some(std::io::ErrorKind::TimedOut) { NetError::CzasMinal } else { NetError::Polaczenie }
+    }
 }
 
 pub const VERIFY_URL: &str = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
@@ -51,11 +68,14 @@ fn success(result: Result<Response, ureq::Error>) -> Result<Response, NetError> 
         Ok(response) if response.status().is_success() => Ok(response),
         Ok(mut response) if response.status().as_u16() == 429 => {
             let body = response.body_mut().read_to_string().unwrap_or_default();
-            Err(if body.contains("PerDay") { NetError::LimitDobowy } else { NetError::Status(429) })
+            Err(match () {
+                _ if body.contains("PerDay") => NetError::LimitDobowy,
+                _ if body.contains("limit for the hour") => NetError::LimitGodzinowy,
+                _ => NetError::Status(429),
+            })
         }
         Ok(response) => Err(NetError::Status(response.status().as_u16())),
-        Err(ureq::Error::StatusCode(code)) => Err(NetError::Status(code)),
-        Err(_) => Err(NetError::Polaczenie),
+        Err(e) => Err(e.into()),
     }
 }
 
@@ -66,7 +86,7 @@ fn agent(timeout_s: u64) -> ureq::Agent {
 impl Net for RealNet {
     fn gemini(&self, url: &str, key: &str, body: &Value) -> Result<Value, NetError> {
         let response = keyed_agent(90).post(url).header("x-goog-api-key", key).send_json(body);
-        success(response)?.body_mut().read_json().map_err(|_| NetError::Polaczenie)
+        success(response)?.body_mut().read_json().map_err(NetError::from)
     }
 
     fn post_json(&self, url: &str, headers: &[(&str, &str)], body: &Value) -> Result<Value, NetError> {
@@ -75,7 +95,7 @@ impl Net for RealNet {
         for (name, value) in headers {
             request = request.header(*name, *value);
         }
-        success(request.send_json(body))?.body_mut().read_json().map_err(|_| NetError::Polaczenie)
+        success(request.send_json(body))?.body_mut().read_json().map_err(NetError::from)
     }
 
     fn get(&self, url: &str, headers: &[(&str, &str)]) -> Result<Vec<u8>, NetError> {
@@ -83,12 +103,12 @@ impl Net for RealNet {
         for (name, value) in headers {
             request = request.header(*name, *value);
         }
-        success(request.call())?.body_mut().read_to_vec().map_err(|_| NetError::Polaczenie)
+        success(request.call())?.body_mut().read_to_vec().map_err(NetError::from)
     }
 
     fn post_form(&self, url: &str, fields: &[(&str, &str)]) -> Result<Value, NetError> {
         let fields = fields.iter().copied();
-        success(keyed_agent(15).post(url).send_form(fields))?.body_mut().read_json().map_err(|_| NetError::Polaczenie)
+        success(keyed_agent(15).post(url).send_form(fields))?.body_mut().read_json().map_err(NetError::from)
     }
 
     fn siteverify(&self, secret: &str, token: &str, remote_ip: &str) -> Result<Value, String> {

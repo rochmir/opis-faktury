@@ -270,11 +270,13 @@ async fn przekaz_ksztalt_zadan_dostawcow() {
     let bearer = vec![("Authorization".to_string(), format!("Bearer {SEKRET}"))];
     let chat = json!({"model": "m-1", "messages": [
         {"role": "system", "content": "Porównaj"}, {"role": "user", "content": "wiersz 1"}]});
+    let mut aiml = chat.clone();
+    aiml["reasoning_effort"] = json!("low");
     let cases = [
         ("openai", "https://api.openai.com/v1/chat/completions", bearer.clone(), chat.clone(), openai_reply("wynik")),
         ("mistral", "https://api.mistral.ai/v1/chat/completions", bearer.clone(), chat.clone(), openai_reply("wynik")),
         ("openrouter", "https://openrouter.ai/api/v1/chat/completions", bearer.clone(), chat.clone(), openai_reply("wynik")),
-        ("aimlapi", "https://api.aimlapi.com/v1/chat/completions", bearer, chat, openai_reply("wynik")),
+        ("aimlapi", "https://api.aimlapi.com/v1/chat/completions", bearer, aiml, openai_reply("wynik")),
         (
             "anthropic",
             "https://api.anthropic.com/v1/messages",
@@ -308,6 +310,18 @@ async fn przekaz_ksztalt_zadan_dostawcow() {
 }
 
 #[tokio::test]
+async fn aimlapi_ponawia_bez_poziomu_myslenia() {
+    let s = server(&VARS);
+    let mut c = s.as_user(USER);
+    let id = add(&mut c, cloud("aimlapi", "m")).await;
+    *s.net.post_reply.lock().unwrap() = Err(NetError::Status(400));
+    assert_eq!(forward(&mut c, &id).await.status, 502);
+    let posts = s.net.posts.lock().unwrap();
+    let levels: Vec<_> = posts.iter().map(|p| p.body.get("reasoning_effort").cloned()).collect();
+    assert_eq!(levels, [Some(json!("low")), None]);
+}
+
+#[tokio::test]
 async fn bledy_dostawcy_bez_tresci() {
     let s = server(&VARS);
     let mut c = s.as_user(USER);
@@ -317,6 +331,8 @@ async fn bledy_dostawcy_bez_tresci() {
         (NetError::Status(403), 502, "Dostawca odrzucił klucz API albo na koncie skończyły się środki."),
         (NetError::Status(429), 429, "ogranicza"),
         (NetError::LimitDobowy, 429, "dobowy limit"),
+        (NetError::LimitGodzinowy, 429, "godzinowy limit"),
+        (NetError::CzasMinal, 504, "na czas"),
         (NetError::Status(302), 502, "HTTP 302"),
         (NetError::Status(500), 502, "HTTP 500"),
         (NetError::Polaczenie, 503, "niedostępna"),
