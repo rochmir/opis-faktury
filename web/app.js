@@ -586,6 +586,10 @@ async function openSettings() {
   statusIn("s-status", "");
   pokazKarte("k-ogolne");
   $("settings").showModal();
+  import("/static/aktualizacja.mjs").then(async ({ stanRozszerzenia, starsza }) => {
+    const r = await stanRozszerzenia();
+    if (r.zainstalowana) $("s-rozszerzenie").textContent = starsza(r.zainstalowana, r.nowy.version) ? `Rozszerzenie ZiHeR: zaktualizuj do ${r.nowy.version}` : `Rozszerzenie ZiHeR ${r.zainstalowana}`;
+  }).catch(() => {});   // tylko podpowiedź
 }
 
 function pokazPrzyciskiArkusza() {

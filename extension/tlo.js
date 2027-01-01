@@ -53,10 +53,24 @@ async function druzyna(args) {
   return { ok: true };
 }
 
+// Strona wgrała nowe pliki do folderu rozszerzenia (web/aktualizacja.mjs).
+let wToku = 0;
+function przeladuj() {
+  if (wToku) throw new Error('Rozszerzenie właśnie pracuje z ZiHeR. Spróbuj za chwilę.');
+  setTimeout(() => api.runtime.reload(), 300); // najpierw odpowiedź
+  return { ok: true };
+}
+
 async function wykonaj({ op, args }) {
-  if (op === 'wersja') return { ok: { wersja: manifest.version } };
+  if (op === 'wersja') return { ok: { wersja: manifest.version, przeladuj: true } };
+  if (op === 'przeladuj') return { ok: przeladuj() };
   if (op === 'druzyna') return { ok: await druzyna(args) };
   if (!W_KARCIE.includes(op)) throw new Error(`Nieznana operacja: ${op}`);
+  wToku++;
+  try { return await wKarcie(op, args); } finally { wToku--; }
+}
+
+async function wKarcie(op, args) {
   const id = await karta();
   let odp;
   try {

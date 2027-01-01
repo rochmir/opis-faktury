@@ -1,4 +1,4 @@
-// Pliki PDF z archiwum ZIP (paczka wyciągów z banku), w całości w przeglądarce.
+// Pliki z archiwum ZIP (wyciągi z banku, paczka rozszerzenia), w całości w przeglądarce.
 
 const MAX_PLIKOW = 200;
 const MAX_ROZMIAR = 30 * 1024 * 1024; // po rozpakowaniu, na jeden plik
@@ -21,7 +21,7 @@ async function rozpakuj(dane) {
 }
 
 // Zwraca { pliki: File[], bledy: string[] }; jeden zepsuty plik nie przekreśla reszty.
-export async function pdfyZZip(archiwum) {
+export async function pdfyZZip(archiwum, wzor = /\.pdf$/i) {
   const b = new Uint8Array(await archiwum.arrayBuffer());
   const v = new DataView(b.buffer);
   let koniec = b.length - 22; // rekord końca katalogu, za nim może być komentarz
@@ -38,7 +38,7 @@ export async function pdfyZZip(archiwum) {
       const dlNazwy = v.getUint16(p + 28, true);
       const nazwa = new TextDecoder().decode(b.subarray(p + 46, p + 46 + dlNazwy)).split(/[\\/]/).pop();
       p += 46 + dlNazwy + v.getUint16(p + 30, true) + v.getUint16(p + 32, true);
-      if (!/\.pdf$/i.test(nazwa) || nazwa.startsWith("._")) continue; // „._”: śmieci z macOS
+      if (!wzor.test(nazwa) || nazwa.startsWith("._")) continue; // „._”: śmieci z macOS
       const od = poczatek + 30 + v.getUint16(poczatek + 26, true) + v.getUint16(poczatek + 28, true);
       const dane = b.subarray(od, od + rozmiar);
       try {

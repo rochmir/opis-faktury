@@ -9,7 +9,7 @@ before(async () => { t = await start(); });
 after(() => t?.stop());
 
 test('wersja i stawki działają bez karty ZiHeR', async () => {
-  assert.deepEqual((await t.op('wersja')).ok, { wersja: '1.2.0' });
+  assert.deepEqual((await t.op('wersja')).ok, { wersja: '1.3.0', przeladuj: true });
   assert.deepEqual((await t.op('druzyna', { rok: 2026, podzial: { wplata: 45000, skladka: 31800 } })).ok, { ok: true });
   assert.match((await t.op('druzyna', { rok: 2026, podzial: { wplata: 1, skladka: 2 } })).blad, /stawki/);
   assert.match((await t.op('cokolwiek')).blad, /Nieznana/);

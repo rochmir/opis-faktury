@@ -23,7 +23,7 @@ Konta z linii poleceń: `docker exec -it vatra opis-server users --help`.
 
 Zalogowany użytkownik pobiera je ze strony `/rozszerzenie`, razem z instrukcją instalacji. Serwer wpisuje do paczki adres z `APP_URL`, więc po jego zmianie trzeba pobrać rozszerzenie ponownie.
 
-- Chrome i Edge: instalacja z rozpakowanego katalogu w trybie dewelopera, bez automatycznych aktualizacji.
+- Chrome i Edge: instalacja z rozpakowanego katalogu w trybie dewelopera. Od wersji 1.3.0 kolejne wersje wgrywa przycisk „Aktualizuj” na stronie `/rozszerzenie` (za pierwszym razem trzeba wskazać folder rozszerzenia).
 - Firefox: do zamknięcia przeglądarki albo na stałe po podpisaniu paczki w Mozilli.
 - Stary skrypt w Tampermonkey trzeba wyłączyć, inaczej przyciski pojawią się dwa razy.
 

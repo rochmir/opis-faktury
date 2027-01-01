@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Rozszerzenie — VATra</title>
   <link rel="icon" href="/icon.png">
-  <link rel="stylesheet" href="/static/style.css?v=23">
-  <script src="/static/theme.js?v=23"></script>
+  <link rel="stylesheet" href="/static/style.css?v=24">
+  <script src="/static/theme.js?v=24"></script>
 </head>
 <body>
   <main class="login-wrap">
@@ -14,8 +14,10 @@
       <h1>Rozszerzenie do przeglądarki</h1>
 
       <p>
-        <a class="button primary" href="/rozszerzenie.zip">Pobierz rozszerzenie</a>
+        <button type="button" class="primary" id="btn-r-aktualizuj" hidden></button>
+        <a class="button primary" id="r-pobierz" href="/rozszerzenie.zip">Pobierz rozszerzenie</a>
       </p>
+      <p class="status" id="r-status" role="status"></p>
 
       <section>
         <h2>Instalacja w Chrome lub Edge</h2>
@@ -37,8 +39,8 @@
         <p class="muted small">W Firefox dodatek znika po zamknięciu przeglądarki i trzeba go wczytać ponownie.</p>
       </details>
 
-      <details>
-        <summary>Aktualizacja</summary>
+      <details id="r-recznie">
+        <summary>Ręczna aktualizacja</summary>
         <ol>
           <li>Pobierz nowy plik ZIP i rozpakuj go w ten sam folder.</li>
           <li>W <code>chrome://extensions</code> (lub <code>edge://extensions</code>) kliknij ikonę odświeżania przy rozszerzeniu.</li>
@@ -53,5 +55,7 @@
       <p class="small"><strong>Do czego ma dostęp:</strong> tylko do strony ZiHeR i tej aplikacji. Nie zapisuje hasła.</p>
     </article>
   </main>
+  <script src="/static/ziher.js?v=24"></script>
+  <script type="module" src="/static/aktualizacja.mjs?v=24"></script>
 </body>
 </html>
