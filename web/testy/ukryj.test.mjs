@@ -45,3 +45,7 @@ test("słowo odsłonięte przez użytkownika przechodzi", () => {
 test("lista ukrytych pokazuje oryginały", () => {
   assert.deepEqual(ukryj("dla Jan Zmyślony").ukryte, [{ znacznik: "[OSOBA_1]", oryginal: "Jan Zmyślony" }]);
 });
+
+test("nazwa operacji kartą nie jest brana za nazwisko", () => {
+  assert.equal(ukryj("ZAKUP PRZY UŻYCIU KARTY", { slowa: new Set(), mapa: new Map() }).tekst, "ZAKUP PRZY UŻYCIU KARTY");
+});
