@@ -9,7 +9,7 @@ before(async () => { t = await start(); });
 after(() => t?.stop());
 
 test('wersja i stawki działają bez karty ZiHeR', async () => {
-  assert.deepEqual((await t.op('wersja')).ok, { wersja: '1.1.1' });
+  assert.deepEqual((await t.op('wersja')).ok, { wersja: '1.1.2' });
   assert.deepEqual((await t.op('druzyna', { rok: 2026, podzial: { wplata: 45000, skladka: 31800 } })).ok, { ok: true });
   assert.match((await t.op('druzyna', { rok: 2026, podzial: { wplata: 1, skladka: 2 } })).blad, /stawki/);
   assert.match((await t.op('cokolwiek')).blad, /Nieznana/);
@@ -82,6 +82,16 @@ test('lista: wszystkie jednostki, lata wybranej, widok bez zmian, nic nie powsta
   assert.deepEqual(Object.keys(t.stan.ksiazki), ksiazki);
   assert.match((await t.op('ksiazka', { jednostka: '6', rok: 2001 })).blad, /nie ma książki bankowej.*2001/);
   widok();
+});
+
+test('lista działa przy innych nazwach funkcji, a bez list błąd mówi, co było na stronie', async () => {
+  Object.assign(t.stan, nowyStan(), { inneNazwy: true });
+  const { ok } = await t.op('ksiazki', { jednostka: '6' });
+  assert.deepEqual([ok.jednostki.length, ok.jednostka, ok.lata.includes(2026)], [2, '6', true]);
+  assert.equal((await t.op('ksiazka', { jednostka: '6', rok: 2026 })).ok.id, '4003');
+  Object.assign(t.stan, nowyStan(), { bezList: true });
+  assert.match((await t.op('ksiazki')).blad, /wygląda inaczej.*książka otwarta, rok 2027, listy: brak list/);
+  Object.assign(t.stan, nowyStan());
 });
 
 test('zamknięty wpis ma id null, a obca książka daje komunikat ZiHeR', async () => {

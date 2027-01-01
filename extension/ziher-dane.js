@@ -104,15 +104,23 @@
   const niepelna = (doc) => !!(filtr(doc) || doc.querySelector('tr.report-period-hidden')
     || doc.querySelector('select[onchange^="selectedItemsNumberChanged"] option[selected]')?.value);
 
-  // Wybór jednostki i roku nad książką
+  // Wybór jednostki i roku nad książką. Po zawartości, a nie po nazwach funkcji: te na serwerze mogą być inne.
   function lata(doc) {
-    const opcje = [...doc.querySelectorAll('select[onchange^="selectedUnitChanged"] option')];
-    const jednostki = opcje.map((o) => ({ id: o.value, nazwa: norm(o.textContent) }));
-    const jednostka = opcje.find((o) => o.hasAttribute('selected'))?.value;
-    const typ = [...doc.querySelectorAll('script')].map((s) => s.textContent.match(/journal_type_id=(\d+)/)).find(Boolean)?.[1];
-    const lista = [...doc.querySelectorAll('select[onchange^="selectedYearChanged"] option')].map((o) => Number(o.value)).filter(Boolean);
-    return jednostka && typ ? { jednostka, jednostki, typ, lata: lista } : null;
+    const listy = [...doc.querySelectorAll('select')];
+    const same = (wzor) => (s) => s.options.length > 0 && [...s.options].every((o) => wzor.test(o.value));
+    const i = listy.findIndex(same(/^20\d\d$/));
+    const jedn = listy[i - 1];
+    if (!jedn || !same(/^\d+$/)(jedn)) return null;
+    return {
+      jednostka: jedn.value,
+      jednostki: [...jedn.options].map((o) => ({ id: o.value, nazwa: norm(o.textContent) })),
+      lata: [...listy[i].options].map((o) => Number(o.value)),
+    };
   }
+
+  // Układ list na stronie, bez nazw jednostek: do komunikatu, gdy strona wygląda inaczej
+  const opisList = (doc) => [...doc.querySelectorAll('select')]
+    .map((s) => `${(s.getAttribute('onchange') || s.name || '?').slice(0, 30)}:${s.options.length}`).join(', ') || 'brak list';
 
   // Formularz wpisu (nowy albo edycja)
   function formularz(doc) {
@@ -155,5 +163,5 @@
   const tenSamStan = (a, b) => norm(a.data) === norm(b.data) && norm(a.opis) === norm(b.opis)
     && norm(a.numer) === norm(b.numer) && teSameKwoty(a.kwoty, b.kwoty);
 
-  globalThis.ZiherDane = { norm, grosze, kwotaTekst, baza, flash, filtr, ksiazka, niepelna, lata, formularz, stanFormularza, teSameKwoty, tenSamStan };
+  globalThis.ZiherDane = { norm, grosze, kwotaTekst, baza, flash, filtr, ksiazka, niepelna, lata, opisList, formularz, stanFormularza, teSameKwoty, tenSamStan };
 })();

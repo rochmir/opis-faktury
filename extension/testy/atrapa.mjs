@@ -51,6 +51,8 @@ export function nowyStan() {
     opoznienie: null, // (metoda, sciezka) => ms
     inwentarz: [{ data: '2026-02-01', nazwa: 'Kociołek' }, { data: '2026-04-01', nazwa: 'Saperka' }],
     zadania: [],
+    inneNazwy: false, // listy nad książką bez znanych nazw funkcji
+    bezList: false,
     pozycjaId: () => ++item,
   };
 }
@@ -257,7 +259,9 @@ export async function uruchomZiher(stan = nowyStan()) {
       s.sesja.rok = k.rok;
       s.jednostka = jednostkaKsiazki(k);
       if (s.sesja.okres && s.sesja.okres.rok !== k.rok) s.sesja.okres = null;
-      return html(stronaKsiazki(s, id, okres, pobierzFlash(), url.searchParams.get('items') || ''));
+      const str = stronaKsiazki(s, id, okres, pobierzFlash(), url.searchParams.get('items') || '');
+      if (s.bezList) return html(str.replace(/<select[\s\S]*?<\/select>/g, ''));
+      return html(s.inneNazwy ? str.replace(/selected(Unit|Year)Changed/g, 'zmien$1') : str);
     }
     if (czesci[0] === 'inventory_entries') {
       if (czesci[1] === 'new') return html(nowyInwentarz(s));

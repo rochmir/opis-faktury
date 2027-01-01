@@ -238,7 +238,10 @@
     return zachowajWidok(async (widok) => {
       const biezaca = D.lata(widok.doc);
       const rok = widok.id && D.ksiazka(widok.doc, widok.id)?.rok;
-      if (!biezaca || !rok) throw new Error(D.flash(widok.doc, 'alert') || 'Nie udało się odczytać listy jednostek z książki finansowej w ZiHeR.');
+      if (!biezaca || !rok) {
+        const co = `książka ${widok.id ? 'otwarta' : 'nieotwarta'}, rok ${rok || '?'}, listy: ${D.opisList(widok.doc)}`;
+        throw new Error(`${D.flash(widok.doc, 'alert') || 'Strona książki finansowej w ZiHeR wygląda inaczej, niż się spodziewam.'} (${co})`);
+      }
       const { jednostki } = biezaca;
       const wybrana = jednostki.some((j) => j.id === jednostka) ? jednostka : biezaca.jednostka;
       const { wybor } = await otworzBankowa(widok, wybrana, rok);
