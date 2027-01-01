@@ -310,6 +310,14 @@ function showPdf(which) {
   if (layout) layoutReceipts();
 }
 
+// Zdjęcia → paragon, PDF → faktura.
+function przyjmijPliki(pliki) {
+  const zdjecia = pliki.filter(isImageFile), inne = pliki.filter((f) => !isImageFile(f));
+  if (inne.length) setInvoiceFile(inne[0]);
+  if (inne.length > 1) setStatus(`Opisuję jedną fakturę naraz, więc wczytuję tylko: ${inne[0].name}`);
+  if (zdjecia.length) addReceiptFiles(zdjecia);
+}
+
 function setInvoiceFile(file) {
   if (file && !/\.pdf$/i.test(file.name) && file.type !== "application/pdf") {
     setStatus("To nie jest plik PDF.", "error");
@@ -319,7 +327,7 @@ function setInvoiceFile(file) {
   state.invoiceFile = file || null;
   hideBuyerCheck();
   state.invoiceUrl = file ? URL.createObjectURL(file) : null;
-  $("file-label").textContent = file ? file.name : "Brak pliku (możesz też upuścić PDF na podgląd)";
+  $("file-label").textContent = file ? file.name : "PDF albo zdjęcia paragonu (możesz też upuścić je na podgląd)";
   showPdf("invoice");
   if (file) {
     state.aiSuggestionId = "";
@@ -381,7 +389,7 @@ async function openInvoiceLink() {
   const link = hits[0].link;
   if (/^https?:\/\//i.test(link)) window.open(link, "_blank", "noopener");
   $("invoice-number").value = nr;
-  setStatus(`Otwarto link do faktury ${nr}. Pobierz plik i przeciągnij go na podgląd (albo „Wybierz PDF”).`);
+  setStatus(`Otwarto link do faktury ${nr}. Pobierz plik i przeciągnij go na podgląd (albo „Wybierz plik”).`);
 }
 
 // ---------------------------------------------------------------- generowanie
@@ -605,19 +613,14 @@ async function csvAction(promise) {
 // ---------------------------------------------------------------- zdarzenia
 function bind() {
   $("btn-pick").addEventListener("click", () => $("file-input").click());
-  $("file-input").addEventListener("change", (ev) => { setInvoiceFile(ev.target.files[0]); ev.target.value = ""; });
+  $("file-input").addEventListener("change", (ev) => { przyjmijPliki([...ev.target.files]); ev.target.value = ""; });
   $("btn-clear").addEventListener("click", clearWorkspace);
 
   const drop = $("drop-zone");
   drop.addEventListener("dragover", (ev) => { ev.preventDefault(); });
   drop.addEventListener("drop", (ev) => {
     ev.preventDefault();
-    // Zdjęcia → paragon, PDF → faktura (jak dotąd).
-    const files = [...ev.dataTransfer.files];
-    const images = files.filter(isImageFile);
-    const pdf = files.find((f) => !isImageFile(f));
-    if (pdf) setInvoiceFile(pdf);
-    if (images.length) addReceiptFiles(images);
+    przyjmijPliki([...ev.dataTransfer.files]);
   });
 
   $("search").addEventListener("input", () => { clearTimeout(searchTimer); searchTimer = setTimeout(runSearch, 200); });

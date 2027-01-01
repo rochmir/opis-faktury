@@ -222,12 +222,11 @@ function renderReceipts() {
     el.append(canvas, num, tools);
     return el;
   }));
+  $("receipt-label").hidden = n === 0;
   $("receipt-label").textContent = n
     ? `${n} ${photosWord(n)} paragonu` + (n >= RECEIPT_MAX ? ` (limit ${RECEIPT_MAX})` : "")
-    : "Brak zdjęć paragonu";
-  const full = n >= RECEIPT_MAX || receipts.busy;
-  $("btn-receipt-pick").disabled = full;
-  $("btn-receipt-camera").disabled = full;
+    : "";
+  $("btn-pick").disabled = receipts.busy;
 }
 
 const findReceipt = (id) => receipts.items.findIndex((it) => it.id === id);
@@ -1177,15 +1176,6 @@ async function confirmEditor() {
 }
 
 function bindReceipts() {
-  $("btn-receipt-pick").addEventListener("click", () => $("receipt-input").click());
-  $("btn-receipt-camera").addEventListener("click", () => $("receipt-camera").click());
-  for (const id of ["receipt-input", "receipt-camera"]) {
-    $(id).addEventListener("change", (ev) => {
-      const files = [...ev.target.files];
-      ev.target.value = "";
-      if (files.length) addReceiptFiles(files);
-    });
-  }
 
   const canvas = $("crop-canvas");
   canvas.addEventListener("pointerdown", onCropDown);

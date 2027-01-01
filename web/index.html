@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>VATra</title>
   <link rel="icon" href="/icon.png">
-  <link rel="stylesheet" href="/static/style.css?v=20">
-  <script src="/static/theme.js?v=20"></script>
+  <link rel="stylesheet" href="/static/style.css?v=21">
+  <script src="/static/theme.js?v=21"></script>
 </head>
 <body>
 <div class="layout">
@@ -38,18 +38,12 @@
     <section class="card">
       <h2>1. Plik faktury i baza</h2>
       <div class="row">
-        <button id="btn-pick">Wybierz PDF</button>
+        <button id="btn-pick">Wybierz plik</button>
         <button id="btn-clear">Wyczyść</button>
-        <span class="muted grow" id="file-label">Brak pliku (możesz też upuścić PDF na podgląd)</span>
-        <input type="file" id="file-input" accept="application/pdf,.pdf" hidden>
+        <span class="muted grow" id="file-label">PDF albo zdjęcia paragonu (możesz też upuścić je na podgląd)</span>
+        <input type="file" id="file-input" accept="application/pdf,.pdf,image/*" multiple hidden>
       </div>
-      <div class="row wrap">
-        <button id="btn-receipt-pick" title="Zdjęcia z galerii lub dysku">Zdjęcia paragonu</button>
-        <button id="btn-receipt-camera" title="Zrób zdjęcie aparatem">Aparat</button>
-        <span class="muted grow" id="receipt-label">Brak zdjęć paragonu</span>
-        <input type="file" id="receipt-input" accept="image/*" multiple hidden>
-        <input type="file" id="receipt-camera" accept="image/*" capture="environment" hidden>
-      </div>
+      <p class="muted" id="receipt-label" hidden></p>
       <div class="receipt-list" id="receipt-list" hidden></div>
       <div class="row">
         <label for="search">Szukaj w bazie:</label>
@@ -487,15 +481,15 @@
   </form>
 </dialog>
 
-<script src="/static/documents.js?v=20"></script>
-<script src="/static/praca.js?v=20"></script>
-<script src="/static/ziher.js?v=20"></script>
-<script src="/static/modele.js?v=20"></script>
-<script src="/static/wyciagi.js?v=20"></script>
-<script src="/static/app.js?v=20"></script>
-<script src="/static/items.js?v=20"></script>
-<script src="/static/account.js?v=20"></script>
-<script src="/static/history.js?v=20"></script>
-<script src="/static/receipt.js?v=20"></script>
+<script src="/static/documents.js?v=21"></script>
+<script src="/static/praca.js?v=21"></script>
+<script src="/static/ziher.js?v=21"></script>
+<script src="/static/modele.js?v=21"></script>
+<script src="/static/wyciagi.js?v=21"></script>
+<script src="/static/app.js?v=21"></script>
+<script src="/static/items.js?v=21"></script>
+<script src="/static/account.js?v=21"></script>
+<script src="/static/history.js?v=21"></script>
+<script src="/static/receipt.js?v=21"></script>
 </body>
 </html>
