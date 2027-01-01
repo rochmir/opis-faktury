@@ -7,7 +7,7 @@ use serde_json::Value;
 
 pub trait Net: Send + Sync {
     /// POST JSON do Gemini; klucz idzie w nagłówku, nie w adresie (adresy lądują w logach).
-    fn gemini(&self, url: &str, key: &str, body: &Value) -> Result<Value, String>;
+    fn gemini(&self, url: &str, key: &str, body: &Value) -> Result<Value, NetError>;
     /// POST JSON do dostawcy AI z własnym kluczem użytkownika (klucz w nagłówkach). Bez przekierowań.
     fn post_json(&self, url: &str, headers: &[(&str, &str)], body: &Value) -> Result<Value, NetError>;
     /// GET z nagłówkami (token dostępu). Bez przekierowań.
@@ -24,6 +24,8 @@ pub trait Net: Send + Sync {
 #[derive(Debug, PartialEq, Eq)]
 pub enum NetError {
     Status(u16),
+    /// 429 z dobowym limitem (darmowy plan Google): ponawianie dziś nic nie da.
+    LimitDobowy,
     Polaczenie,
 }
 
@@ -36,6 +38,7 @@ fn keyed_agent(timeout_s: u64) -> ureq::Agent {
     ureq::Agent::config_builder()
         .timeout_global(Some(Duration::from_secs(timeout_s)))
         .max_redirects(0)
+        .http_status_as_error(false)
         .build()
         .into()
 }
@@ -46,6 +49,10 @@ type Response = ureq::http::Response<ureq::Body>;
 fn success(result: Result<Response, ureq::Error>) -> Result<Response, NetError> {
     match result {
         Ok(response) if response.status().is_success() => Ok(response),
+        Ok(mut response) if response.status().as_u16() == 429 => {
+            let body = response.body_mut().read_to_string().unwrap_or_default();
+            Err(if body.contains("PerDay") { NetError::LimitDobowy } else { NetError::Status(429) })
+        }
         Ok(response) => Err(NetError::Status(response.status().as_u16())),
         Err(ureq::Error::StatusCode(code)) => Err(NetError::Status(code)),
         Err(_) => Err(NetError::Polaczenie),
@@ -57,9 +64,9 @@ fn agent(timeout_s: u64) -> ureq::Agent {
 }
 
 impl Net for RealNet {
-    fn gemini(&self, url: &str, key: &str, body: &Value) -> Result<Value, String> {
-        let mut response = keyed_agent(90).post(url).header("x-goog-api-key", key).send_json(body).map_err(|e| e.to_string())?;
-        response.body_mut().read_json().map_err(|e| e.to_string())
+    fn gemini(&self, url: &str, key: &str, body: &Value) -> Result<Value, NetError> {
+        let response = keyed_agent(90).post(url).header("x-goog-api-key", key).send_json(body);
+        success(response)?.body_mut().read_json().map_err(|_| NetError::Polaczenie)
     }
 
     fn post_json(&self, url: &str, headers: &[(&str, &str)], body: &Value) -> Result<Value, NetError> {

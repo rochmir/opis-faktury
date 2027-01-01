@@ -7,7 +7,7 @@ use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use common::*;
-use opis_server::net::{Net, RealNet};
+use opis_server::net::{Net, NetError, RealNet};
 use serde_json::{Value, json};
 
 const TEXT: &str = "Faktura FV/7/2026\nNamiot rodzinny 500,00";
@@ -148,22 +148,28 @@ async fn numer_czyta_tylko_brzegi_dlugiego_dokumentu() {
     assert!(s.net.item_calls()[0]["contents"].to_string().contains("SRODEK"));
 }
 
-/// Przejście na wyższy poziom zależy od treści błędu prawdziwego klienta, więc pilnuje jej test.
+/// Limit dobowy poznaje się po treści odpowiedzi prawdziwego klienta.
 #[test]
-fn prawdziwy_klient_zglasza_400_tak_jak_czyta_to_wybor_poziomu() {
-    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    let url = format!("http://{}/m:generateContent", listener.local_addr().unwrap());
-    let server = std::thread::spawn(move || {
-        let (mut stream, _) = listener.accept().unwrap();
-        let (mut seen, mut buf) = (Vec::new(), [0u8; 1024]);
-        while !String::from_utf8_lossy(&seen).trim_end().ends_with('}') {
-            let n = stream.read(&mut buf).unwrap();
-            assert!(n > 0);
-            seen.extend_from_slice(&buf[..n]);
-        }
-        stream.write_all(b"HTTP/1.1 400 Bad Request\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}").unwrap();
-    });
-    let error = RealNet.gemini(&url, "k", &json!({"a": 1})).unwrap_err();
-    server.join().unwrap();
-    assert!(error.contains("status: 400"), "{error}");
+fn prawdziwy_klient_rozroznia_bledy_i_limit_dobowy() {
+    for (status, body, expected) in [
+        ("400 Bad Request", "{}", NetError::Status(400)),
+        ("429 Too Many Requests", r#"{"quotaId":"GenerateRequestsPerMinutePerProjectPerModel"}"#, NetError::Status(429)),
+        ("429 Too Many Requests", r#"{"quotaId":"GenerateRequestsPerDayPerProjectPerModel-FreeTier"}"#, NetError::LimitDobowy),
+    ] {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/m:generateContent", listener.local_addr().unwrap());
+        let server = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let (mut seen, mut buf) = (Vec::new(), [0u8; 1024]);
+            while !String::from_utf8_lossy(&seen).trim_end().ends_with('}') {
+                let n = stream.read(&mut buf).unwrap();
+                assert!(n > 0);
+                seen.extend_from_slice(&buf[..n]);
+            }
+            let reply = format!("HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
+            stream.write_all(reply.as_bytes()).unwrap();
+        });
+        assert_eq!(RealNet.gemini(&url, "k", &json!({"a": 1})), Err(expected));
+        server.join().unwrap();
+    }
 }

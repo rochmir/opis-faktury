@@ -89,6 +89,24 @@ export const POMOC = {
     ],
     modele: [],
   },
+  aimlapi: {
+    tytul: "AI/ML API",
+    kroki: [
+      "Otwórz stronę z kluczami AI/ML API i zaloguj się.",
+      "Utwórz nowy klucz API i od razu go skopiuj (pokazuje się tylko raz).",
+      "W ustawieniach tej aplikacji wklej skopiowany klucz w pole „Klucz API”.",
+      "Na stronie modelu skopiuj sam identyfikator z wiersza „Model id”, np. aimlapi/muse-glimmer-1.5-30b-uncensored. Reszta instrukcji (serwer MCP) jest dla innych programów i tu nie jest potrzebna.",
+      "Wklej go w pole „Model” w tej aplikacji i zapisz ustawienia.",
+    ],
+    adres: "https://aimlapi.com/app/keys",
+    uwagi: [
+      "Usługa rozlicza użycie z salda konta; darmowy plan ma limit zapytań na godzinę.",
+      "Nie każdy model czyta obrazy. Do skanów i zdjęć wybierz taki, który ma na liście „vision”.",
+      "Nie wysyłaj klucza API nikomu i traktuj go jak hasło.",
+      "Sprawdź w zasadach AI/ML API, czy dane mogą być przechowywane albo używane do uczenia modeli. Przy danych osobowych zostaw włączone ukrywanie.",
+    ],
+    modele: [],
+  },
   lokalny: {
     tytul: "Model lokalny (Ollama, LM Studio, vLLM)",
     kroki: [

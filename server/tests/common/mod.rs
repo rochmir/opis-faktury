@@ -125,7 +125,7 @@ impl FakeNet {
 }
 
 impl Net for FakeNet {
-    fn gemini(&self, url: &str, key: &str, body: &Value) -> Result<Value, String> {
+    fn gemini(&self, url: &str, key: &str, body: &Value) -> Result<Value, NetError> {
         self.calls.lock().unwrap().push((url.into(), body.clone()));
         self.keys.lock().unwrap().push(key.into());
         if url.contains("batchEmbedContents") {
@@ -133,10 +133,10 @@ impl Net for FakeNet {
             return Ok(json!({"embeddings": vec![json!({"values": [0.1, 0.2]}); n]}));
         }
         if self.odrzuca(body) {
-            return Err("http status: 400".into());
+            return Err(NetError::Status(400));
         }
         if *self.fail.lock().unwrap() {
-            return Err(format!("{key} connection refused"));
+            return Err(NetError::Polaczenie);
         }
         if let Some(raw) = self.raw.lock().unwrap().clone() {
             return Ok(raw);
@@ -167,6 +167,7 @@ impl Net for FakeNet {
             Ok(value) => Ok(value.clone()),
             Err(NetError::Status(code)) => Err(NetError::Status(*code)),
             Err(NetError::Polaczenie) => Err(NetError::Polaczenie),
+            Err(NetError::LimitDobowy) => Err(NetError::LimitDobowy),
         }
     }
 

@@ -8,6 +8,9 @@ export const KAT = { // id kategorii w obu latach
   wydatki: [[335, 'Wyposażenie'], [336, 'Wyżywienie']],
 };
 const GRANT = { id: 7, nazwa: 'ROHiS' };
+// jednostka 7 jest nieaktywna: ZiHeR nie pozwala otworzyć jej książek
+const JEDNOSTKI = { 5: ['311 - V ŚDH', 'V ŚDH'], 6: ['312 - VI DH', 'VI DH'], 7: ['313 - VII DH', 'VII DH'] };
+const TERAZ = new Date().getFullYear();
 const OSTATNI = (r) => `${r}-12-31`;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const zl = (gr) => (gr / 100).toFixed(2);
@@ -20,6 +23,10 @@ export function nowyStan() {
     1235: { rok: 2026, typ: 1, saldo: 10000 },
     3001: { rok: 2027, typ: 2, saldo: 500000 },
     3002: { rok: 2027, typ: 1, saldo: 0 },
+    4001: { rok: TERAZ - 3, typ: 2, saldo: 7000, jednostka: 6 },
+    4002: { rok: TERAZ - 2, typ: 2, saldo: 8000, jednostka: 6 },
+    4003: { rok: 2026, typ: 2, saldo: 9000, jednostka: 6 }, // rok wspólny z V ŚDH
+    7001: { rok: 2026, typ: 2, saldo: 0, jednostka: 7 },
   };
   let item = 900;
   const wpis = (id, ksiazka, data, opis, numer, wydatek, kwoty, dodatki = {}) => ({
@@ -29,6 +36,7 @@ export function nowyStan() {
   return {
     zalogowany: true,
     sesja: { rok: 2027, okres: null },
+    jednostka: 5, // bieżąca jednostka w sesji
     ksiazki,
     wpisy: [
       wpis(101, 1234, '2026-01-10', 'Składka za obóz', '1/26', false, { 332: 31800, 334: 13200 }),
@@ -48,6 +56,16 @@ export function nowyStan() {
 }
 
 const otwarta = (s, ks, data = OSTATNI(s.ksiazki[ks].rok)) => !s.zamknieteDo[ks] || s.zamknieteDo[ks] < data;
+const jednostkaKsiazki = (k) => k.jednostka ?? 5;
+const znajdz = (s, jednostka, typ, rok) => Object.entries(s.ksiazki).find(([, k]) => jednostkaKsiazki(k) === jednostka && k.typ === typ && k.rok === rok);
+// jak Journal.get_default / get_current_for_type: brakująca książka zostaje ZAŁOŻONA
+function zaloz(s, jednostka, typ, rok) {
+  const jest = znajdz(s, jednostka, typ, rok);
+  if (jest) return jest;
+  const id = Math.max(...Object.keys(s.ksiazki).map(Number)) + 1;
+  s.ksiazki[id] = { rok, typ, saldo: 0, jednostka };
+  return [String(id), s.ksiazki[id]];
+}
 const wpisyKsiazki = (s, id) => s.wpisy.filter((w) => w.ksiazka === id).sort((a, b) => a.data.localeCompare(b.data) || a.id - b.id);
 const kategoria = (id) => [...KAT.wplywy, ...KAT.wydatki].find((k) => k[0] === id)[1];
 
@@ -92,20 +110,23 @@ ${komorki(w, KAT.wplywy, 'income')}<td class="income income_all text-right"><sma
 <a class="btn btn-sm btn-success" href="${P}/entries/new?is_expense=true&journal_id=${id}">Nowy wydatek</a>`
     : '<a href="javascript:alert(1)">Nowy wpływ</a>';
   const q = okres ? `?from=${okres.from}&to=${okres.to}` : '';
-  const lata = Object.values(s.ksiazki).filter((k) => k.typ === ks.typ).map((k) => k.rok).sort();
+  const jednostka = jednostkaKsiazki(ks);
+  // jak Unit.find_journal_years: lata z książkami i zawsze bieżący
+  const lata = [...new Set([...Object.values(s.ksiazki).filter((k) => k.typ === ks.typ && jednostkaKsiazki(k) === jednostka).map((k) => k.rok), TERAZ])].sort();
+  const pelna = JEDNOSTKI[jednostka][1];
   const th = (lista, r) => lista.map(([k, n]) => `<th class="${r}_${k}"><small><small>${n}</small></small></th>`).join('');
   return uklad(s, `<div class="row"><div class="col-md-6">${nowe}
 <a class="btn btn-sm btn-primary" href="${P}/journals/${id}.csv${q}">CSV</a></div>
 <div class="col-md-6"><script type="text/javascript">
 function selectedUnitChanged(u) { location.href = "${P}/journals?unit_id=" + u + "&journal_type_id=${ks.typ}&year=${s.sesja.rok}"; }
-function selectedYearChanged(y) { location.href = "${P}/journals?unit_id=5&journal_type_id=${ks.typ}&year=" + y; }
-</script><select onchange="selectedUnitChanged(this.value)"><option value="5" selected='selected'>311 - V ŚDH</option></select>
+function selectedYearChanged(y) { location.href = "${P}/journals?unit_id=${jednostka}&journal_type_id=${ks.typ}&year=" + y; }
+</script><select onchange="selectedUnitChanged(this.value)">${Object.entries(JEDNOSTKI).filter(([j]) => j !== '7').map(([j, [n]]) => `<option value="${j}" ${Number(j) === jednostka ? "selected='selected'" : ''}>${n}</option>`).join('')}</select>
 <select onchange="selectedYearChanged(this.value)">${lata.map((r) => `<option value="${r}" ${r === ks.rok ? "selected='selected'" : ''}>${r}</option>`).join('')}</select></div></div>
 <form class="report-period${okres ? ' alert alert-warning' : ''}" action="${P}/journals/${id}" method="get">
 <input type="text" name="from" value="${okres?.from || `${ks.rok}-01-01`}" readonly><input type="text" name="to" value="${okres?.to || `${ks.rok}-12-31`}" readonly></form>
 <select onchange="selectedItemsNumberChanged(this.value)">${['10', '20', '50', ''].map((v) => `<option value="${v}" ${v === naStronie ? "selected='selected'" : ''}>${v || 'wszystkie'}</option>`).join('')}</select>
 <table class="table table-condensed"><thead>
-<tr><th colspan="7" class="balance-label" title="${typ} dla V ŚDH, ${ks.rok}">Saldo początkowe:</th><th colspan="4" class="balance" id="initial-balance"><span><small>\n ${zl(ks.saldo).replace('.', ',')} zł\n</small></span></th></tr>
+<tr><th colspan="7" class="balance-label" title="${typ} dla ${pelna}, ${ks.rok}">Saldo początkowe:</th><th colspan="4" class="balance" id="initial-balance"><span><small>\n ${zl(ks.saldo).replace('.', ',')} zł\n</small></span></th></tr>
 <tr><th rowspan="2">#</th><th rowspan="2">Data</th><th rowspan="2">Opis</th><th colspan="3">Wpływy szczegółowo</th><th rowspan="2" class="income income_all">Razem</th><th rowspan="2" class="balance">Saldo</th><th rowspan="2" class="expense expense_all">Razem</th><th colspan="2">Wydatki szczegółowo</th></tr>
 <tr>${th(KAT.wplywy, 'income')}${th(KAT.wydatki, 'expense')}</tr></thead>
 ${widoczne.length ? `<tbody class="border-top-bold">${wiersze}</tbody>` : ''}
@@ -208,18 +229,20 @@ export async function uruchomZiher(stan = nowyStan()) {
 
     if (czesci[0] === 'ksiazka_finansowa' || czesci[0] === 'ksiazka_bankowa') {
       const typ = czesci[0] === 'ksiazka_bankowa' ? 2 : 1;
-      const [id] = Object.entries(s.ksiazki).find(([, k]) => k.typ === typ && k.rok === s.sesja.rok);
-      return idz(`journals/${id}`);
+      return idz(`journals/${zaloz(s, s.jednostka, typ, s.sesja.rok)[0]}`);
     }
     if (czesci[0] === 'journals' && !czesci[1]) {
-      const [id, k] = Object.entries(s.ksiazki).find(([, x]) => x.typ === Number(url.searchParams.get('journal_type_id')) && x.rok === Number(url.searchParams.get('year')));
+      const jednostka = Number(url.searchParams.get('unit_id'));
+      const typ = Number(url.searchParams.get('journal_type_id'));
+      const [id, k] = znajdz(s, jednostka, typ, Number(url.searchParams.get('year'))) || zaloz(s, jednostka, typ, TERAZ);
       s.sesja.rok = k.rok;
+      s.jednostka = jednostka;
       return idz(`journals/${id}`);
     }
     if (czesci[0] === 'journals') {
       const id = Number(czesci[1]);
       const k = s.ksiazki[id];
-      if (!k) return idz('ksiazka_finansowa', { alert: 'Nie masz dostępu do tej książki.' });
+      if (!k || k.jednostka === 7) return idz('ksiazka_finansowa', { alert: 'Nie masz dostępu do tej książki.' });
       if (csv) {
         res.writeHead(200, { 'content-type': 'text/csv; charset=utf-8' });
         return res.end(['Data;Opis;Numer dokumentu', ...wpisyKsiazki(s, id).map((w) => `${w.data};${w.opis};${w.numer}`)].join('\n'));
@@ -232,6 +255,7 @@ export async function uruchomZiher(stan = nowyStan()) {
         s.sesja.okres = okres && { rok: k.rok, ...okres };
       } else if (s.sesja.okres?.rok === k.rok) okres = { from: s.sesja.okres.from, to: s.sesja.okres.to };
       s.sesja.rok = k.rok;
+      s.jednostka = jednostkaKsiazki(k);
       if (s.sesja.okres && s.sesja.okres.rok !== k.rok) s.sesja.okres = null;
       return html(stronaKsiazki(s, id, okres, pobierzFlash(), url.searchParams.get('items') || ''));
     }

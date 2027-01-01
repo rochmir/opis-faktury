@@ -206,35 +206,43 @@
     });
   }
 
-  async function wczytajKsiazke({ id }) {
-    const kid = numerId(id);
-    return zachowajWidok(async (widok) => (await calaKsiazka(widok, kid)).k);
+  const TYP_BANKOWA = 2; // JournalType::BANK_TYPE_ID w ZiHeR
+
+  // To samo, co wybór jednostki i roku nad książką. Gdy brakuje książki, ZiHeR zakłada pustą na bieżący rok.
+  async function otworzBankowa(widok, jednostka, rok) {
+    if (!D.lata(widok.doc)?.jednostki.some((j) => j.id === jednostka)) throw new Error('Nie masz w ZiHeR dostępu do tej jednostki.');
+    widok.zmieniony = true;
+    const s = await strona(widok.baza, `journals?unit_id=${jednostka}&journal_type_id=${TYP_BANKOWA}&year=${rok}`);
+    const id = new URL(s.url).pathname.match(/\/journals\/(\d+)$/)?.[1];
+    const k = id && D.ksiazka(s.doc, id);
+    const wybor = D.lata(s.doc);
+    if (!k?.bank || wybor?.jednostka !== jednostka) throw new Error(D.flash(s.doc, 'alert') || 'ZiHeR nie otworzył książki bankowej tej jednostki.');
+    return { id, rok: k.rok, wybor };
   }
 
-  async function ksiazki() {
+  async function wczytajKsiazke({ id, jednostka, rok }) {
+    if (id !== undefined) {
+      const kid = numerId(id);
+      return zachowajWidok(async (widok) => (await calaKsiazka(widok, kid)).k);
+    }
+    const jid = numerId(jednostka), r = Number(numerId(rok));
     return zachowajWidok(async (widok) => {
-      const lista = new Map();
-      const dopisz = (s) => {
-        const id = new URL(s.url).pathname.match(/\/journals\/(\d+)$/)?.[1];
-        const k = id && D.ksiazka(s.doc, id);
-        if (!k) return null;
-        const { tytul, jednostka, rok, bank } = k;
-        lista.set(id, { id, tytul, jednostka, rok, bank });
-        return { k, wybor: D.lata(s.doc) };
-      };
-      widok.zmieniony = true;
-      // najpierw obie bieżące: otwarcie innego roku zmienia „bieżący” w sesji ZiHeR
-      const biezace = [
-        dopisz({ doc: widok.doc, url: new URL(`journals/${widok.id}`, widok.baza).href }),
-        dopisz(await strona(widok.baza, 'ksiazka_bankowa')),
-      ].filter(Boolean);
-      for (const { k, wybor } of biezace) {
-        if (!wybor) continue;
-        for (const rok of wybor.lata.filter((r) => r !== k.rok).sort((a, b) => b - a).slice(0, 3)) {
-          dopisz(await strona(widok.baza, `journals?unit_id=${wybor.jednostka}&journal_type_id=${wybor.typ}&year=${rok}`));
-        }
-      }
-      return [...lista.values()];
+      const b = await otworzBankowa(widok, jid, r);
+      if (b.rok !== r) throw new Error(`W ZiHeR nie ma książki bankowej tej jednostki za ${r} rok.`);
+      return (await calaKsiazka(widok, b.id)).k;
+    });
+  }
+
+  // Wszystkie dostępne jednostki oraz lata książki bankowej jednej z nich (domyślnie bieżącej w ZiHeR)
+  async function ksiazki({ jednostka } = {}) {
+    return zachowajWidok(async (widok) => {
+      const biezaca = D.lata(widok.doc);
+      const rok = widok.id && D.ksiazka(widok.doc, widok.id)?.rok;
+      if (!biezaca || !rok) throw new Error(D.flash(widok.doc, 'alert') || 'Nie udało się odczytać listy jednostek z książki finansowej w ZiHeR.');
+      const { jednostki } = biezaca;
+      const wybrana = jednostki.some((j) => j.id === jednostka) ? jednostka : biezaca.jednostka;
+      const { wybor } = await otworzBankowa(widok, wybrana, rok);
+      return { jednostki, jednostka: wybrana, lata: wybor.lata.sort((a, b) => b - a) };
     });
   }
 

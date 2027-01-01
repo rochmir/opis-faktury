@@ -106,10 +106,12 @@
 
   // Wybór jednostki i roku nad książką
   function lata(doc) {
-    const jednostka = doc.querySelector('select[onchange^="selectedUnitChanged"] option[selected]')?.value;
+    const opcje = [...doc.querySelectorAll('select[onchange^="selectedUnitChanged"] option')];
+    const jednostki = opcje.map((o) => ({ id: o.value, nazwa: norm(o.textContent) }));
+    const jednostka = opcje.find((o) => o.hasAttribute('selected'))?.value;
     const typ = [...doc.querySelectorAll('script')].map((s) => s.textContent.match(/journal_type_id=(\d+)/)).find(Boolean)?.[1];
     const lista = [...doc.querySelectorAll('select[onchange^="selectedYearChanged"] option')].map((o) => Number(o.value)).filter(Boolean);
-    return jednostka && typ ? { jednostka, typ, lata: lista } : null;
+    return jednostka && typ ? { jednostka, jednostki, typ, lata: lista } : null;
   }
 
   // Formularz wpisu (nowy albo edycja)

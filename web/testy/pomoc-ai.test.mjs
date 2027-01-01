@@ -8,6 +8,7 @@ const DOSTAWCY = [
   "anthropic",
   "mistral",
   "openrouter",
+  "aimlapi",
   "lokalny",
 ];
 

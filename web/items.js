@@ -372,8 +372,8 @@ async function recognizeItems() {
       : "Nie rozpoznano żadnych pozycji.";
     if (r.document_number && $("invoice-number").value.trim() === r.document_number) msg += ` Numer dokumentu: ${r.document_number}.`;
     if (r.consistent === false && cat.list.length) msg += " Suma pozycji różni się od sumy z dokumentu.";
-    msg += " Sprawdź przed wygenerowaniem opisu.";
-    koniec(msg, un || r.consistent === false || !cat.list.length ? "error" : "ok");
+    msg += r.warning ? ` ${r.warning}` : " Sprawdź przed wygenerowaniem opisu.";   // np. wyczerpany limit klucza
+    koniec(msg, r.warning || un || r.consistent === false || !cat.list.length ? "error" : "ok");
   } catch (e) {
     if (p.signal.aborted) koniec("Zatrzymano. Formularz bez zmian.");
     else koniec(e.message || "Nie udało się rozpoznać pozycji.", "error");

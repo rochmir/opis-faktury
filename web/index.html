@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>VATra</title>
   <link rel="icon" href="/icon.png">
-  <link rel="stylesheet" href="/static/style.css?v=16">
-  <script src="/static/theme.js?v=16"></script>
+  <link rel="stylesheet" href="/static/style.css?v=18">
+  <script src="/static/theme.js?v=18"></script>
 </head>
 <body>
 <div class="layout">
@@ -237,8 +237,11 @@
     <button type="button" id="btn-w-pliki">Wybierz wyciągi (PDF)</button>
     <input type="file" id="w-pliki" accept="application/pdf,.pdf" multiple hidden>
     <span class="muted small grow" id="w-pliki-opis">Brak wyciągów (PKO)</span>
-    <label for="w-ksiazka">Książka:</label>
-    <select id="w-ksiazka" class="auto"></select>
+    <label for="w-jednostka">Jednostka:</label>
+    <select id="w-jednostka" class="auto"></select>
+    <label for="w-rok">Rok:</label>
+    <select id="w-rok" class="auto"></select>
+    <button type="button" id="btn-w-odswiez">Odśwież listę</button>
     <button type="button" class="primary" id="btn-w-porownaj">Porównaj</button>
   </div>
   <p class="status" id="w-status" role="status" aria-live="polite"></p>
@@ -484,15 +487,15 @@
   </form>
 </dialog>
 
-<script src="/static/documents.js?v=16"></script>
-<script src="/static/praca.js?v=16"></script>
-<script src="/static/ziher.js?v=16"></script>
-<script src="/static/modele.js?v=16"></script>
-<script src="/static/wyciagi.js?v=16"></script>
-<script src="/static/app.js?v=16"></script>
-<script src="/static/items.js?v=16"></script>
-<script src="/static/account.js?v=16"></script>
-<script src="/static/history.js?v=16"></script>
-<script src="/static/receipt.js?v=16"></script>
+<script src="/static/documents.js?v=18"></script>
+<script src="/static/praca.js?v=18"></script>
+<script src="/static/ziher.js?v=18"></script>
+<script src="/static/modele.js?v=18"></script>
+<script src="/static/wyciagi.js?v=18"></script>
+<script src="/static/app.js?v=18"></script>
+<script src="/static/items.js?v=18"></script>
+<script src="/static/account.js?v=18"></script>
+<script src="/static/history.js?v=18"></script>
+<script src="/static/receipt.js?v=18"></script>
 </body>
 </html>

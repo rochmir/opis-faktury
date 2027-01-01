@@ -450,3 +450,15 @@ async fn name_fix_thresholds() {
     let defaults = setup(&[("AI_NAME_FIX_MIN_CONFIDENCE", "śmieci")]);
     assert_eq!(defaults.app.config.ai.name_fix_min_confidence, 0.85);
 }
+
+/// Regresja: `text` z tabelami gubił „Razem”, więc dobre pozycje szły do AI i mogły zostać podmienione.
+#[tokio::test]
+async fn total_comes_from_plain_text_not_from_tables() {
+    let s = gemini();
+    let table = "| Lp. | Nazwa | Brutto |\n| 1. | Namiot | 500,00 |\n| 2. | Linka | 20,00 |\n| Razem | 520,00 |";
+    let items = json!([{"name": "Namiot", "amount": "500,00"}, {"name": "Linka", "amount": "20,00"}]);
+    let body = json!({"source": "pdf_text", "text": table, "items": items, "items_total": "520,00"});
+    let d = s.as_user(USER).post("/api/ai/categorize", body).await.json();
+    assert_eq!((&d["total"], &d["consistent"], &d["extraction"]), (&json!("520,00"), &json!(true), &json!("parser")));
+    assert!(s.net.item_calls().iter().all(|b| !common::instruction(b).starts_with("Wypisz")));
+}

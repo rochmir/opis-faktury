@@ -5,7 +5,7 @@ Opisywanie faktur i paragonów oraz prowadzenie książek w ZiHeR dla jednostek 
 - **Opis faktury**: formularz → PDF z opisem. Faktura drukuje się w odcieniach szarości, a numer pozycji z ZiHeR jest czerwony w prawym górnym rogu pierwszej strony.
 - **ZiHeR**: własne rozszerzenie przeglądarki, przycisk „Opisz FV” przy wydatku, powrót do książki po zapisie.
 - **Wyciągi PKO (PDF)**: porównanie z książką ZiHeR, propozycje „było / jest / dlaczego” zatwierdzane pojedynczo lub grupami.
-- **AI**: wspólny klucz do podstawowych funkcji albo własne modele użytkownika (Gemini, OpenAI, Anthropic, Mistral, OpenRouter, lokalny). Przy każdym modelu wybiera się, czym się zajmuje: fakturami, opisami, wyciągami albo utajnianiem danych.
+- **AI**: wspólny klucz do podstawowych funkcji albo własne modele użytkownika (Gemini, OpenAI, Anthropic, Mistral, OpenRouter, AI/ML API, lokalny). Przy każdym modelu wybiera się, czym się zajmuje: fakturami, opisami, wyciągami albo utajnianiem danych.
 
 ## Uruchomienie
 

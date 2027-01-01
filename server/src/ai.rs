@@ -19,10 +19,11 @@ const ANTHROPIC_API: &str = "https://api.anthropic.com/v1/messages";
 const ANTHROPIC_VERSION: &str = "2026-10-21";
 /// Anthropic wymaga limitu; obejmuje też myślenie modelu.
 const ANTHROPIC_MAX_TOKENS: u32 = 16_000;
-const OPENAI_LIKE: [(&str, &str); 3] = [
+const OPENAI_LIKE: [(&str, &str); 4] = [
     ("openai", "https://api.openai.com/v1/chat/completions"),
     ("mistral", "https://api.mistral.ai/v1/chat/completions"),
     ("openrouter", "https://openrouter.ai/api/v1/chat/completions"),
+    ("aimlapi", "https://api.aimlapi.com/v1/chat/completions"),
 ];
 const MAX_DESCRIPTION_CHARS: usize = 120;
 const MAX_DESCRIPTIONS: usize = 3;
@@ -352,6 +353,14 @@ fn log_usage(model: &str, started: Instant, response: &Value) {
     );
 }
 
+fn limit(e: &NetError) -> Option<Error> {
+    match e {
+        NetError::LimitDobowy => Some(Error::ai(429, "Wykorzystano dobowy limit zapytań tego klucza API. Wybierz inny model albo włącz płatny plan u dostawcy.")),
+        NetError::Status(429) => Some(Error::ai(429, "Dostawca ogranicza liczbę zapytań. Spróbuj ponownie za minutę.")),
+        _ => None,
+    }
+}
+
 fn unreadable() -> Error {
     Error::ai(502, "AI zwróciło niezrozumiałą odpowiedź. Spróbuj ponownie.")
 }
@@ -582,14 +591,18 @@ impl Ai {
             self.net.post_json(&url, &headers, &body)
         };
         let response = response.map_err(|e| {
+            if let Some(error) = limit(&e) {
+                crate::log!("ai {}: {e:?}", own.dostawca);
+                return error;
+            }
             let NetError::Status(code) = e else {
                 crate::log!("ai {}: brak połączenia", own.dostawca);
                 return unavailable();
             };
             crate::log!("ai {}: HTTP {code}", own.dostawca);
             match code {
-                401 | 403 => Error::ai(502, "Dostawca odrzucił klucz API."),
-                429 => Error::ai(429, "Dostawca ogranicza liczbę zapytań. Spróbuj ponownie za chwilę."),
+                401 => Error::ai(502, "Dostawca odrzucił klucz API."),
+                403 => Error::ai(502, "Dostawca odrzucił klucz API albo na koncie skończyły się środki."),
                 _ => Error::ai(502, format!("Dostawca AI zwrócił błąd (HTTP {code}). Sprawdź nazwę modelu i klucz API, a przy skanie także to, czy model czyta obrazy.")),
             }
         })?;
@@ -654,11 +667,11 @@ impl Ai {
                 let url = format!("{API}/{}:generateContent", self.config.model);
                 let started = Instant::now();
                 let send = |b: &Value| self.net.gemini(&url, &self.config.key, b);
-                let rejected = |e: &String| e.contains("status: 400");
+                let rejected = |e: &NetError| *e == NetError::Status(400);
                 let response = self.least_thinking(&self.config.model, 0, &mut body, rejected, send).map_err(|e| {
                     // Treści błędu nie przekazujemy dalej (może zawierać szczegóły żądania).
-                    crate::log!("ai {}: Gemini nie odpowiada ({e})", task.name);
-                    unavailable()
+                    crate::log!("ai {}: Gemini nie odpowiada ({e:?})", task.name);
+                    limit(&e).unwrap_or_else(unavailable)
                 })?;
                 log_usage(&self.config.model, started, &response);
                 join_text(&response["candidates"][0]["content"]["parts"])
@@ -713,7 +726,7 @@ impl Ai {
                            "taskType": "SEMANTIC_SIMILARITY", "outputDimensionality": EMBED_DIMENSIONS})
                 })
                 .collect();
-            let mut response = self.net.gemini(&url, &self.config.key, &json!({"requests": requests}))?;
+            let mut response = self.net.gemini(&url, &self.config.key, &json!({"requests": requests})).map_err(|e| format!("{e:?}"))?;
             #[derive(serde::Deserialize)]
             struct Embedding {
                 values: Vec<f32>,

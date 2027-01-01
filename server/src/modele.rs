@@ -20,12 +20,13 @@ const MAX_MODELS: usize = 20;
 const NONCE_BYTES: usize = 12;
 
 /// `(id, nazwa, adres)`; dla `lokalny` adres to tylko przykład, prawdziwy podaje użytkownik.
-const DOSTAWCY: [(&str, &str, &str); 6] = [
+const DOSTAWCY: [(&str, &str, &str); 7] = [
     ("gemini", "Google Gemini", "https://generativelanguage.googleapis.com/v1beta"),
     ("openai", "OpenAI", "https://api.openai.com/v1"),
     ("anthropic", "Anthropic", "https://api.anthropic.com/v1"),
     ("mistral", "Mistral", "https://api.mistral.ai/v1"),
     ("openrouter", "OpenRouter", "https://openrouter.ai/api/v1"),
+    ("aimlapi", "AI/ML API", "https://api.aimlapi.com/v1"),
     (LOKALNY, "Model lokalny", "http://localhost:11434/v1"),
 ];
 

@@ -10,13 +10,47 @@ async function otworzWyciagi() {
   $("wyciagi").showModal();
   const jest = await maRozszerzenie();
   $("w-brak-rozszerzenia").hidden = jest;
-  if (!jest || $("w-ksiazka").options.length) return;
+  if (jest) await wczytajListe();
+}
+
+const wybor = () => `${$("w-jednostka").value}:${$("w-rok").value}`;
+
+async function wczytajListe(jednostka) {
+  if (W.zajete) return;
+  const poprzedni = wybor();
+  let cel = poprzedni;
+  if (cel === ":") try { cel = localStorage.getItem("w-ksiazka") || cel; } catch {}
+  const [celJednostka, celRok] = cel.split(":");
+  zajmij(true);
   wStatus("Pobieram listę książek z ZiHeR…");
   try {
-    const ksiazki = (await rozszerzenie("ksiazki")).filter((k) => k.bank).sort((a, b) => b.rok - a.rok);
-    $("w-ksiazka").replaceChildren(...ksiazki.map((k) => new Option(`${k.rok} · ${k.jednostka}`, k.id)));
-    wStatus(ksiazki.length ? "" : "Nie widzę w ZiHeR książki bankowej.", "error");
-  } catch (e) { wStatus(e.message, "error"); }
+    const lista = await rozszerzenie("ksiazki", { jednostka: jednostka || celJednostka || undefined });
+    if (!lista.jednostki) throw new Error("Masz starszą wersję rozszerzenia ZiHeR. Pobierz nową (ustawienia → Rozszerzenie ZiHeR).");
+    $("w-jednostka").replaceChildren(...lista.jednostki.map((j) => new Option(j.nazwa, j.id)));
+    $("w-jednostka").value = lista.jednostka;
+    $("w-rok").replaceChildren(...lista.lata.map((r) => new Option(r, r)));
+    if (lista.lata.includes(Number(celRok))) $("w-rok").value = celRok;
+    wStatus("");
+  } catch (e) {
+    // lata poprzedniej jednostki nie mogą zostać przy nowej
+    if (jednostka) $("w-rok").replaceChildren();
+    wStatus(e.message, "error");
+  } finally {
+    zajmij(false);
+    if (wybor() !== poprzedni || jednostka) uniewaznij();
+  }
+}
+
+// wynik dotyczy innej książki niż wybrana: nie wolno go zatwierdzić
+function uniewaznij() {
+  W.ksiazka = W.wynik = null;
+  pokazWynik();
+}
+
+function wybranoKsiazke() {
+  try { localStorage.setItem("w-ksiazka", wybor()); } catch {}
+  uniewaznij();
+  wStatus("");
 }
 
 async function dodajWyciagi(pliki) {
@@ -40,14 +74,16 @@ async function dodajWyciagi(pliki) {
 async function porownaj() {
   if (W.zajete) return;
   if (!W.wyciagi.length) { wStatus("Najpierw wybierz wyciągi w PDF.", "error"); return; }
-  const id = $("w-ksiazka").value;
-  if (!id) { wStatus("Najpierw wybierz książkę z ZiHeR (potrzebne jest rozszerzenie).", "error"); return; }
+  const [jednostka, rok] = [$("w-jednostka").value, $("w-rok").value];
+  if (!jednostka || !rok) { wStatus("Najpierw wybierz książkę z ZiHeR (potrzebne jest rozszerzenie).", "error"); return; }
   zajmij(true);
   wStatus("Pobieram książkę z ZiHeR…");
   try {
     const [{ polaczWyciagi }, { uzgodnij }] = await Promise.all([wyciagModul(), import("/static/uzgodnienie.mjs")]);
     const polaczone = polaczWyciagi(W.wyciagi);
-    const [ksiazka, druzyna] = await Promise.all([rozszerzenie("ksiazka", { id }), getJSON("/api/druzyna")]);
+    const [od, doRoku] = [polaczone.okres.od, polaczone.okres.do].map((d) => d.slice(0, 4));
+    if (rok < od || rok > doRoku) throw new Error(`Wyciągi są za ${od === doRoku ? od : `${od}–${doRoku}`}, a wybrana książka za ${rok}. Wybierz właściwy rok.`);
+    const [ksiazka, druzyna] = await Promise.all([rozszerzenie("ksiazka", { jednostka, rok }), getJSON("/api/druzyna")]);
     W.ksiazka = ksiazka;
     W.stawki = druzyna.skladki[ksiazka.rok] || null;
     W.polaczone = polaczone;
@@ -59,7 +95,7 @@ async function porownaj() {
 
 function zajmij(tak) {
   W.zajete = tak;
-  for (const id of ["btn-w-porownaj", "btn-w-pliki", "btn-w-zatwierdz", "btn-w-ai"]) $(id).disabled = tak;
+  for (const id of ["btn-w-porownaj", "btn-w-pliki", "w-jednostka", "w-rok", "btn-w-odswiez", "btn-w-zatwierdz", "btn-w-ai"]) $(id).disabled = tak;
 }
 
 // ---------------------------------------------------------------- wynik
@@ -290,6 +326,12 @@ function initWyciagi() {
   $("btn-w-pliki").addEventListener("click", () => $("w-pliki").click());
   $("w-pliki").addEventListener("change", (ev) => { dodajWyciagi([...ev.target.files]).catch(blad); ev.target.value = ""; });
   $("btn-w-porownaj").addEventListener("click", porownaj);
+  $("w-jednostka").addEventListener("change", async () => {
+    await wczytajListe($("w-jednostka").value);
+    if ($("w-rok").value) try { localStorage.setItem("w-ksiazka", wybor()); } catch {}
+  });
+  $("w-rok").addEventListener("change", wybranoKsiazke);
+  $("btn-w-odswiez").addEventListener("click", () => wczytajListe());
   $("btn-w-zatwierdz").addEventListener("click", () => zatwierdz().catch(blad));
   $("btn-w-ai").addEventListener("click", () => zaproponujAi().catch(blad));
 }

@@ -2,13 +2,14 @@
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { start } from './wspolne.mjs';
+import { nowyStan } from './atrapa.mjs';
 
 let t;
 before(async () => { t = await start(); });
 after(() => t?.stop());
 
 test('wersja i stawki działają bez karty ZiHeR', async () => {
-  assert.deepEqual((await t.op('wersja')).ok, { wersja: '1.0.0' });
+  assert.deepEqual((await t.op('wersja')).ok, { wersja: '1.1.1' });
   assert.deepEqual((await t.op('druzyna', { rok: 2026, podzial: { wplata: 45000, skladka: 31800 } })).ok, { ok: true });
   assert.match((await t.op('druzyna', { rok: 2026, podzial: { wplata: 1, skladka: 2 } })).blad, /stawki/);
   assert.match((await t.op('cokolwiek')).blad, /Nieznana/);
@@ -53,14 +54,34 @@ test('filtr okresu: cały rok, l.p. od początku, a widok użytkownika bez zmian
   assert.deepEqual(t.stan.sesja, { rok: 2026, okres: { rok: 2026, from: '2026-06-01', to: '2026-06-30' } });
 });
 
-test('lista książek sięga 2026 i nie gubi okresu ani roku z 2027', async () => {
-  const okres = { rok: 2027, from: '2027-01-01', to: '2027-01-31' };
-  t.stan.sesja = { rok: 2027, okres: { ...okres } };
-  const { ok } = await t.op('ksiazki');
-  assert.deepEqual(ok.map((k) => `${k.id}:${k.rok}:${k.bank}`), ['3002:2027:false', '3001:2027:true', '1235:2026:false', '1234:2026:true']);
-  assert.deepEqual(t.stan.sesja, { rok: 2027, okres });
-  assert.equal((await t.op('ksiazka', { id: '1234' })).ok.wpisy.length, 4);
-  assert.deepEqual(t.stan.sesja, { rok: 2027, okres });
+test('lista: wszystkie jednostki, lata wybranej, widok bez zmian, nic nie powstaje', async () => {
+  Object.assign(t.stan, nowyStan());
+  const teraz = new Date().getFullYear();
+  const okres = { rok: 2026, from: '2026-01-01', to: '2026-01-31' };
+  t.stan.sesja = { rok: 2026, okres: { ...okres } };
+  const ksiazki = Object.keys(t.stan.ksiazki);
+  const widok = () => assert.deepEqual([t.stan.jednostka, t.stan.sesja], [5, { rok: 2026, okres }]);
+  const lata = (...l) => [...new Set([...l, teraz])].sort((a, b) => b - a);
+  const jednostki = [{ id: '5', nazwa: '311 - V ŚDH' }, { id: '6', nazwa: '312 - VI DH' }]; // bez nieaktywnej 7
+
+  assert.deepEqual((await t.op('ksiazki')).ok, { jednostki, jednostka: '5', lata: lata(2026, 2027) });
+  widok();
+  assert.deepEqual((await t.op('ksiazki', { jednostka: '6' })).ok, { jednostki, jednostka: '6', lata: lata(teraz - 3, teraz - 2, 2026) });
+  widok();
+  assert.equal((await t.op('ksiazki', { jednostka: '99' })).ok.jednostka, '5'); // zapamiętana, już niedostępna
+
+  const { ok: stara, blad } = await t.op('ksiazka', { jednostka: '6', rok: teraz - 3 });
+  assert.equal(blad, undefined);
+  assert.deepEqual([stara.id, stara.rok, stara.jednostka, stara.saldo_poczatkowe], ['4001', teraz - 3, '312 - VI DH', 7000]);
+  widok();
+  assert.equal((await t.op('ksiazka', { jednostka: '5', rok: 2026 })).ok.wpisy.length, 4); // mimo okresu: cały rok
+  widok();
+  assert.match((await t.op('ksiazka', { jednostka: '7', rok: 2026 })).blad, /dostępu do tej jednostki/);
+  assert.match((await t.op('ksiazka', { jednostka: '6&x=1', rok: 2026 })).blad, /identyfikator/);
+  widok();
+  assert.deepEqual(Object.keys(t.stan.ksiazki), ksiazki);
+  assert.match((await t.op('ksiazka', { jednostka: '6', rok: 2001 })).blad, /nie ma książki bankowej.*2001/);
+  widok();
 });
 
 test('zamknięty wpis ma id null, a obca książka daje komunikat ZiHeR', async () => {

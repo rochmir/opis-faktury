@@ -42,7 +42,9 @@ pub struct Request {
     pub text: String,
     #[serde(default)]
     pub items: Vec<ItemRef>,
-    // `items_total` z żądania pomijamy: sumę z dokumentu liczymy z `text` tym samym parserem.
+    /// Suma odczytana w przeglądarce ze zwykłego tekstu. `text` ma tabele z kreskami, w których parser gubi „Razem”.
+    #[serde(default)]
+    pub items_total: Option<String>,
     #[serde(default)]
     pub pdf_base64: Option<String>,
     /// Skan dla modeli innych niż Gemini: strony jako JPEG w base64.
@@ -203,7 +205,8 @@ pub fn run(app: &App, user: &str, sejf: Option<&Klucz>, postep: &Postep, request
             })
             .take(MAX_ITEMS)
             .collect();
-        total = opis_core::parse_items_kind(&doc_text, kind).total;
+        total = request.items_total.as_deref().and_then(parse_amount);
+        total = total.or_else(|| opis_core::parse_items_kind(&doc_text, kind).total);
     }
     let edges = number_edges(&doc_text);
     let number_input = || match &edges {
@@ -226,7 +229,7 @@ pub fn run(app: &App, user: &str, sejf: Option<&Klucz>, postep: &Postep, request
             match call(&ai::EXTRACT_ITEMS, input(), None, false) {
                 Ok(Krok::Zapytaj(question)) => return Ok(question),
                 Err(e) if !e.ai || rows.is_empty() => return Err(e),
-                Err(e) => warnings.push(format!("Nie udało się dokładniej odczytać pozycji przez AI ({}).", e.status)),
+                Err(e) => warnings.push(format!("Nie udało się dokładniej odczytać pozycji przez AI. {}", e.message)),
                 Ok(Krok::Wynik(out)) => {
                     let ai_total = out.data["total"].as_str().and_then(parse_amount);
                     let ai_rows: Vec<Row> = out.data["items"]
@@ -304,8 +307,8 @@ pub fn run(app: &App, user: &str, sejf: Option<&Klucz>, postep: &Postep, request
                 Ok(Krok::Zapytaj(question)) => return Ok(question),
                 Err(e) if !e.ai => return Err(e),
                 Err(e) => warnings.push(format!(
-                    "Nie udało się skorzystać z AI ({}). Pozycje wymagają ręcznego przypisania.",
-                    e.status
+                    "AI nie przypisało kategorii, wybierz je ręcznie. {}",
+                    e.message
                 )),
                 Ok(Krok::Wynik(answer)) => {
                     let allowed: HashMap<u64, usize> = todo.iter().map(|&i| (i as u64, i)).collect();
@@ -355,7 +358,7 @@ pub fn run(app: &App, user: &str, sejf: Option<&Klucz>, postep: &Postep, request
             match answer {
                 Ok(Krok::Zapytaj(question)) => return Ok(question),
                 Err(e) if !e.ai => return Err(e),
-                Err(e) => warnings.push(format!("Nie udało się odczytać numeru dokumentu przez AI ({}).", e.status)),
+                Err(e) => warnings.push(format!("Nie udało się odczytać numeru dokumentu przez AI. {}", e.message)),
                 Ok(Krok::Wynik(out)) => {
                     let ai_number = out.data["invoice_number"].as_str().unwrap_or("");
                     let ai_conf = out.data["confidence"].as_f64().unwrap_or(0.0);

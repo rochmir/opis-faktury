@@ -74,7 +74,7 @@ async fn klucz_zapisany_tylko_zaszyfrowany_i_nigdy_nie_wraca() {
     assert_eq!(list["modele"], json!([model]));
     assert_eq!(list["zadania"], json!({"opis": "", "fv": "", "wyciagi": "", "utajnianie": ""}));
     let ids: Vec<&str> = list["dostawcy"].as_array().unwrap().iter().map(|d| d["id"].as_str().unwrap()).collect();
-    assert_eq!(ids, ["gemini", "openai", "anthropic", "mistral", "openrouter", "lokalny"]);
+    assert_eq!(ids, ["gemini", "openai", "anthropic", "mistral", "openrouter", "aimlapi", "lokalny"]);
     let disk = std::fs::read_to_string(file(&s)).unwrap();
     assert!(!disk.contains(SEKRET) && !disk.contains("tajny"), "{disk}");
     assert!(c.get("/api/modele").await.json()["modele"][0]["klucz"] == "…WXYZ");
@@ -203,6 +203,7 @@ async fn walidacja_modelu() {
         assert!(!r.text().contains(SEKRET), "{}", r.text());
     }
     add(&mut c, cloud("openrouter", "meta-llama/llama-3.3-70b:free")).await;
+    add(&mut c, cloud("aimlapi", "aimlapi/muse-glimmer-1.5-30b-uncensored")).await;
 }
 
 #[tokio::test]
@@ -272,7 +273,8 @@ async fn przekaz_ksztalt_zadan_dostawcow() {
     let cases = [
         ("openai", "https://api.openai.com/v1/chat/completions", bearer.clone(), chat.clone(), openai_reply("wynik")),
         ("mistral", "https://api.mistral.ai/v1/chat/completions", bearer.clone(), chat.clone(), openai_reply("wynik")),
-        ("openrouter", "https://openrouter.ai/api/v1/chat/completions", bearer, chat, openai_reply("wynik")),
+        ("openrouter", "https://openrouter.ai/api/v1/chat/completions", bearer.clone(), chat.clone(), openai_reply("wynik")),
+        ("aimlapi", "https://api.aimlapi.com/v1/chat/completions", bearer, chat, openai_reply("wynik")),
         (
             "anthropic",
             "https://api.anthropic.com/v1/messages",
@@ -312,8 +314,9 @@ async fn bledy_dostawcy_bez_tresci() {
     let id = add(&mut c, cloud("anthropic", "m")).await;
     for (error, status, text) in [
         (NetError::Status(401), 502, "Dostawca odrzucił klucz API."),
-        (NetError::Status(403), 502, "Dostawca odrzucił klucz API."),
+        (NetError::Status(403), 502, "Dostawca odrzucił klucz API albo na koncie skończyły się środki."),
         (NetError::Status(429), 429, "ogranicza"),
+        (NetError::LimitDobowy, 429, "dobowy limit"),
         (NetError::Status(302), 502, "HTTP 302"),
         (NetError::Status(500), 502, "HTTP 500"),
         (NetError::Polaczenie, 503, "niedostępna"),

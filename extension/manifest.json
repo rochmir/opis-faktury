@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "VATra dla ZiHeR",
-  "version": "1.0.0",
+  "version": "1.1.1",
   "description": "Łączy ZiHeR z aplikacją VATra w przeglądarce i upraszcza pracę z książkami.",
   "minimum_chrome_version": "121",
   "icons": { "128": "ikona.png" },
