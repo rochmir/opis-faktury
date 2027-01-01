@@ -1121,21 +1121,21 @@ dialog.crop .foot { margin-top: 12px; }
 .captcha { display: flex; justify-content: center; margin-top: 16px; }
 .captcha:empty { display: none; }
 
-article.card { width: min(720px, 100%); text-align: left; padding-bottom: 32px; }
-article.card h1 {
+article.rozszerzenie { width: min(720px, 100%); text-align: left; padding-bottom: 32px; }
+article.rozszerzenie h1 {
   font-size: 24px;
   font-weight: 600;
   margin: 0 0 16px;
   padding-bottom: 12px;
   border-bottom: 2px solid var(--ink);
 }
-article.card section { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--border); }
-article.card h2 { font-size: 16px; font-weight: 600; margin: 0 0 8px; }
-.card details { border-top: 1px solid var(--border); }
-article.card p { margin: 8px 0; }
-article.card ol { margin: 8px 0; padding-left: 24px; }
-article.card li { margin: 4px 0; }
-article.card code {
+article.rozszerzenie section { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--border); }
+article.rozszerzenie h2 { font-size: 16px; font-weight: 600; margin: 0 0 8px; }
+article.rozszerzenie details { border-top: 1px solid var(--border); }
+article.rozszerzenie p { margin: 8px 0; }
+article.rozszerzenie ol { margin: 8px 0; padding-left: 24px; }
+article.rozszerzenie li { margin: 4px 0; }
+article.rozszerzenie code {
   font-family: ui-monospace, Consolas, monospace;
   font-size: 13px;
   background: var(--input);

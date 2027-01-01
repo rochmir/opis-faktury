@@ -9,10 +9,26 @@ before(async () => { t = await start(); });
 after(() => t?.stop());
 
 test('wersja i stawki działają bez karty ZiHeR', async () => {
-  assert.deepEqual((await t.op('wersja')).ok, { wersja: '1.1.2' });
+  assert.deepEqual((await t.op('wersja')).ok, { wersja: '1.2.0' });
   assert.deepEqual((await t.op('druzyna', { rok: 2026, podzial: { wplata: 45000, skladka: 31800 } })).ok, { ok: true });
   assert.match((await t.op('druzyna', { rok: 2026, podzial: { wplata: 1, skladka: 2 } })).blad, /stawki/);
   assert.match((await t.op('cokolwiek')).blad, /Nieznana/);
+});
+
+test('motyw wybrany w aplikacji przechodzi do ZiHeR', async () => {
+  const karta = await t.ctx.newPage();
+  await karta.goto(`${t.ziher}ksiazka_bankowa`);
+  const ustaw = (m) => t.strona.evaluate((x) => { if (x) document.documentElement.dataset.theme = x; else delete document.documentElement.dataset.theme; }, m);
+  const tlo = () => karta.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  await ustaw('dark');
+  await karta.waitForFunction(() => document.documentElement.dataset.theme === 'dark');
+  assert.equal(await tlo(), 'rgb(18, 21, 18)');
+  await karta.reload();
+  await karta.waitForFunction(() => document.documentElement.dataset.theme === 'dark');
+  await ustaw('');
+  await karta.waitForFunction(() => !('theme' in document.documentElement.dataset));
+  assert.equal(await tlo(), 'rgb(232, 235, 230)');
+  await karta.close();
 });
 
 const zamknijKarty = () => Promise.all(t.ctx.pages().filter((p) => p.url().includes('localhost')).map((p) => p.close()));

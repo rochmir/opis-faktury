@@ -275,6 +275,11 @@
     return true;
   });
 
+  // ---------- motyw wybrany w aplikacji (zapisuje go most.js); brak = jak w systemie ----------
+  const ustawMotyw = (m) => { if (m) document.documentElement.dataset.theme = m; else delete document.documentElement.dataset.theme; };
+  api.storage.local.get('opisfv:motyw').then((o) => ustawMotyw(o['opisfv:motyw']));
+  api.storage.onChanged.addListener((z) => { if (z['opisfv:motyw']) ustawMotyw(z['opisfv:motyw'].newValue); });
+
   // ---------- panel (wspólny dla API książek i inwentarza) ----------
   function createPanel(title, przyciski) {
     const arrow = el('span');
@@ -708,7 +713,7 @@
     const stawki = (await api.storage.local.get(klucz))[klucz];
     if (!stawki) {
       org.parentNode.appendChild(el('span', { className: 'opisfv-podpowiedz' },
-        `Podział składki: ustaw stawki na rok ${rok} w aplikacji VATra (ustawienia drużyny).`));
+        `Podział składki: ustaw stawki na rok ${rok} w aplikacji VATra (Ustawienia → Składki).`));
       return;
     }
     const { wplata, skladka } = stawki;
